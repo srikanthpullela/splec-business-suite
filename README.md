@@ -59,6 +59,11 @@ Platform Super Admin: `admin@splec.dev` (owner of the real, empty **Splec Develo
 
 ## Share it with others (free)
 
+**Live deployment:** <https://splec-business-suite.onrender.com> (Render free tier — after 15 idle minutes the first visit
+takes about a minute to wake the server). Click **Explore the demo company**, or sign in as `client@demo.splec.dev` /
+`SplecDemo@2026` to see the client portal. Every push to `main` redeploys it; add `[skip render]` to a commit message to skip.
+
+
 - **Quick, temporary:** `npm run demo` (in Terminal) runs everything and prints a public HTTPS link. It works while your computer is
   awake and the command runs; the address changes each time it restarts.
 - **Permanent:** see **[docs/12-deployment.md](docs/12-deployment.md)** — one-click Render Blueprint (`render.yaml`) or Render + Neon
