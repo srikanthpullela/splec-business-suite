@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { CookieOptions, Response } from 'express';
 import { loadEnv } from '../config/env';
 import { CryptoService } from '../crypto/crypto.service';
+import { isSecureRequest } from '../http/secure-request';
 import { PrismaService } from '../db/prisma.service';
 import type { Tx } from '../db/db.service';
 
@@ -151,21 +152,22 @@ export class TokensService {
     await this.prisma.userSession.updateMany({ where: { familyId, revokedAt: null }, data: { activeTenantId: tenantId } });
   }
 
-  private cookieOptions(): CookieOptions {
+  /** `secure` follows the request's transport so login works on HTTPS and on plain-HTTP localhost. */
+  private cookieOptions(res: Response): CookieOptions {
     return {
       httpOnly: true,
-      secure: this.env.NODE_ENV === 'production',
+      secure: isSecureRequest(res.req),
       sameSite: 'strict',
       path: REFRESH_COOKIE_PATH,
     };
   }
 
   setRefreshCookie(res: Response, token: string) {
-    res.cookie(REFRESH_COOKIE, token, { ...this.cookieOptions(), maxAge: this.env.REFRESH_TOKEN_TTL_DAYS * 86_400_000 });
+    res.cookie(REFRESH_COOKIE, token, { ...this.cookieOptions(res), maxAge: this.env.REFRESH_TOKEN_TTL_DAYS * 86_400_000 });
   }
 
   clearRefreshCookie(res: Response) {
-    res.clearCookie(REFRESH_COOKIE, this.cookieOptions());
+    res.clearCookie(REFRESH_COOKIE, this.cookieOptions(res));
   }
 
   private invalid() {

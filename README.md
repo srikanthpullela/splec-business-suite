@@ -59,8 +59,10 @@ Platform Super Admin: `admin@splec.dev` (owner of the real, empty **Splec Develo
 
 ## Share it with others (free)
 
-See **[docs/12-deployment.md](docs/12-deployment.md)** — one-click Render Blueprint (`render.yaml`) or Render + Neon for a permanent
-free database, or the `Dockerfile` on any host. With `DEMO_LOGIN_ENABLED=true`, visitors can click **Explore the demo company**
+- **Quick, temporary:** `npm run demo` (in Terminal) runs everything and prints a public HTTPS link. It works while your computer is
+  awake and the command runs; the address changes each time it restarts.
+- **Permanent:** see **[docs/12-deployment.md](docs/12-deployment.md)** — one-click Render Blueprint (`render.yaml`) or Render + Neon
+  for a permanent free database, or the `Dockerfile` on any host. With `DEMO_LOGIN_ENABLED=true`, visitors can click **Explore the demo company**
 without an account; anyone can also register their own isolated company.
 
 ## Repository layout

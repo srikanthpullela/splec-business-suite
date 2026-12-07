@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv } from './core/config/env';
 import { requestContextStorage } from './core/context/request-context';
+import { isSecureRequest } from './core/http/secure-request';
 
 /** Locates the built web app (apps/web/dist) for single-service deployments. */
 function resolveWebDist(): string | null {
@@ -45,26 +46,32 @@ export function configureApp(app: NestExpressApplication) {
   const webDist = resolveWebDist();
   const indexHtmlPath = webDist ? path.join(webDist, 'index.html') : null;
   const scriptHashes = indexHtmlPath ? inlineScriptHashes(fs.readFileSync(indexHtmlPath, 'utf8')) : [];
-  const strict = helmet({
-    contentSecurityPolicy: {
-      useDefaults: true,
-      directives: {
-        // Razorpay Checkout (client payments) loads its script and an iframe from razorpay.com.
-        'script-src': ["'self'", 'https://checkout.razorpay.com', ...scriptHashes],
-        'frame-src': ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
-        'style-src': ["'self'", "'unsafe-inline'"],
-        'img-src': ["'self'", 'data:', 'blob:', 'https:'],
-        'font-src': ["'self'", 'data:'],
-        'connect-src': ["'self'", 'https://*.razorpay.com'],
-        'frame-ancestors': ["'none'"],
-        'upgrade-insecure-requests': env.NODE_ENV === 'production' ? [] : null,
-      },
-    },
+  const csp = {
+    // Razorpay Checkout (client payments) loads its script and an iframe from razorpay.com.
+    'script-src': ["'self'", 'https://checkout.razorpay.com', ...scriptHashes],
+    'frame-src': ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
+    'style-src': ["'self'", "'unsafe-inline'"],
+    'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+    'font-src': ["'self'", 'data:'],
+    'connect-src': ["'self'", 'https://*.razorpay.com'],
+    'frame-ancestors': ["'none'"],
+  };
+  // Transport-dependent headers are chosen per request: HTTPS visitors get HSTS and
+  // upgrade-insecure-requests; plain-HTTP localhost (local demo/dev) must not, or it breaks.
+  const strictHttps = helmet({
+    contentSecurityPolicy: { useDefaults: true, directives: { ...csp, 'upgrade-insecure-requests': [] } },
     crossOriginEmbedderPolicy: false,
-    strictTransportSecurity: env.NODE_ENV === 'production' ? { maxAge: 15552000, includeSubDomains: true } : false,
+    strictTransportSecurity: { maxAge: 15552000, includeSubDomains: true },
+  });
+  const strictHttp = helmet({
+    contentSecurityPolicy: { useDefaults: true, directives: { ...csp, 'upgrade-insecure-requests': null } },
+    crossOriginEmbedderPolicy: false,
+    strictTransportSecurity: false,
   });
   const relaxed = helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false });
-  app.use((req: Request, res: Response, next: NextFunction) => (req.path.startsWith('/api/docs') ? relaxed : strict)(req, res, next));
+  app.use((req: Request, res: Response, next: NextFunction) =>
+    (req.path.startsWith('/api/docs') ? relaxed : isSecureRequest(req) ? strictHttps : strictHttp)(req, res, next),
+  );
 
   app.use(cookieParser());
   // Inbound provider webhooks (GitHub pushes can be large) get a bigger limit and keep the raw
@@ -98,7 +105,8 @@ export function configureApp(app: NestExpressApplication) {
     app.use((req: Request, res: Response, next: NextFunction) => {
       if ((req.method === 'GET' || req.method === 'HEAD') && !req.path.startsWith('/api/') && req.accepts('html')) {
         res.setHeader('Cache-Control', 'no-cache');
-        return res.sendFile(indexHtmlPath);
+        // `root` keeps the dotfile check relative to the build dir, so builds under e.g. .local/ work.
+        return res.sendFile('index.html', { root: webDist });
       }
       next();
     });

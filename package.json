@@ -21,7 +21,8 @@
     "start": "npm run start -w @splec/api",
     "typecheck": "npm run typecheck -w @splec/shared && npm run typecheck -w @splec/api && npm run typecheck -w @splec/web",
     "test": "npm run test -w @splec/api && npm run test -w @splec/web",
-    "test:e2e": "npm run test:e2e -w @splec/api"
+    "test:e2e": "npm run test:e2e -w @splec/api",
+    "demo": "node scripts/demo.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.2.5",

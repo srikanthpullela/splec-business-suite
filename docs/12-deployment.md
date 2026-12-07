@@ -28,6 +28,34 @@ Production-like single process locally:
 npm run build && npm run start:prod -w @splec/api   # serves web + API on :4000
 ```
 
+### Share a live demo from your computer (temporary)
+
+One command starts everything and prints a public HTTPS link anyone can open (Cloudflare quick tunnel — no account needed):
+
+```bash
+nvm use 22
+npm run demo                 # http://localhost:4000 + https://<random-words>.trycloudflare.com
+npm run demo -- --local      # local only
+npm run demo -- --build      # rebuild first (after pulling new code)
+```
+
+It starts the local database if needed, builds the app if there's no build yet, applies migrations, runs the idempotent seed
+(platform admin + demo company), runs a copy of the build from `.local/demo-<port>/` (so rebuilding the repo never disturbs
+a running demo), restarts crashed processes and — on macOS — keeps the computer from idle-sleeping while it runs.
+Logs: `.local/logs/`. **Ctrl+C** stops everything it started.
+
+Run it in your own **Terminal** window: a demo started by another app (an IDE, an AI assistant session) stops when that app quits.
+
+Limits of a computer-hosted link — use Render (below) for anything you share widely:
+
+- It works only while the command runs and the computer is **awake and online** (closing the laptop lid stops it).
+- The address is random and **changes every time the tunnel restarts**; old links then stop working.
+- Your computer serves every visitor; it is fine for a demo, not for real customer data.
+
+Security is per request: visitors on the HTTPS link get HSTS, `upgrade-insecure-requests` and `Secure` cookies, while
+`http://localhost` keeps working without them. The command refuses to run a public demo with the well-known development
+JWT secret (it generates a private one in `apps/api/.env`).
+
 ## 2. Free hosting options
 
 | Option | Web service | Database | Persistence | Effort |
