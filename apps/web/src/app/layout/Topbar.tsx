@@ -6,6 +6,7 @@ import { CompanySwitcher } from './CompanySwitcher';
 import { NotificationsBell } from './NotificationsBell';
 import { ThemeToggle } from './ThemeToggle';
 import { UserMenu } from './UserMenu';
+import { TimerWidget } from '@/features/time/TimerWidget';
 
 export function Topbar({ onOpenMobileNav, onOpenSearch }: { onOpenMobileNav: () => void; onOpenSearch: () => void }) {
   return (
@@ -33,6 +34,7 @@ export function Topbar({ onOpenMobileNav, onOpenSearch }: { onOpenMobileNav: () 
         <Button variant="ghost" size="icon" className="md:hidden" onClick={onOpenSearch} aria-label="Search">
           <Search />
         </Button>
+        <TimerWidget />
         <NotificationsBell />
         <ThemeToggle />
         <div className="mx-1 hidden h-6 w-px bg-border sm:block" />

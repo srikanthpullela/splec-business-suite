@@ -8,6 +8,9 @@ export interface MailMessage {
   /** Short plain-text body. An HTML version is rendered from it with the Splec layout. */
   text: string;
   action?: { label: string; url: string };
+  attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  /** Reply-To header (e.g. the company's email when sending documents to clients). */
+  replyTo?: string;
 }
 
 /**
@@ -34,12 +37,21 @@ export class MailService {
   async send(msg: MailMessage): Promise<void> {
     if (!this.transport) {
       if (process.env.NODE_ENV !== 'test') {
-        this.logger.log(`✉  [not sent — SMTP not configured] to=${msg.to} subject="${msg.subject}"${msg.action ? ` link=${msg.action.url}` : ''}`);
+        const files = msg.attachments?.length ? ` attachments=${msg.attachments.map((a) => a.filename).join(',')}` : '';
+        this.logger.log(`✉  [not sent — SMTP not configured] to=${msg.to} subject="${msg.subject}"${msg.action ? ` link=${msg.action.url}` : ''}${files}`);
       }
       return;
     }
     try {
-      await this.transport.sendMail({ from: this.from, to: msg.to, subject: msg.subject, text: renderText(msg), html: renderHtml(msg) });
+      await this.transport.sendMail({
+        from: this.from,
+        to: msg.to,
+        replyTo: msg.replyTo,
+        subject: msg.subject,
+        text: renderText(msg),
+        html: renderHtml(msg),
+        attachments: msg.attachments,
+      });
     } catch (err) {
       this.logger.error(`Failed to send "${msg.subject}" to ${msg.to}: ${(err as Error).message}`);
     }

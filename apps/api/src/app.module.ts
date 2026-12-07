@@ -12,6 +12,12 @@ import { HealthController } from './modules/health/health.controller';
 import { InsightsModule } from './modules/insights/insights.module';
 import { PeopleModule } from './modules/people/people.module';
 import { PlatformModule } from './modules/platform/platform.module';
+import { AgileModule } from './modules/agile/agile.module';
+import { ConnectorsModule } from './modules/connectors/connectors.module';
+import { GatewaysModule } from './modules/gateways/gateways.module';
+import { PortalModule } from './modules/portal/portal.module';
+import { QuotesModule } from './modules/quotes/quotes.module';
+import { TimeModule } from './modules/time/time.module';
 
 @Module({
   imports: [
@@ -24,6 +30,12 @@ import { PlatformModule } from './modules/platform/platform.module';
     FinanceModule,
     InsightsModule,
     PlatformModule,
+    QuotesModule,
+    GatewaysModule,
+    TimeModule,
+    AgileModule,
+    ConnectorsModule,
+    PortalModule,
   ],
   controllers: [HealthController],
   providers: [

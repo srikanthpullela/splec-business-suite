@@ -49,11 +49,13 @@ export function configureApp(app: NestExpressApplication) {
     contentSecurityPolicy: {
       useDefaults: true,
       directives: {
-        'script-src': ["'self'", ...scriptHashes],
+        // Razorpay Checkout (client payments) loads its script and an iframe from razorpay.com.
+        'script-src': ["'self'", 'https://checkout.razorpay.com', ...scriptHashes],
+        'frame-src': ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
         'style-src': ["'self'", "'unsafe-inline'"],
         'img-src': ["'self'", 'data:', 'blob:', 'https:'],
         'font-src': ["'self'", 'data:'],
-        'connect-src': ["'self'"],
+        'connect-src': ["'self'", 'https://*.razorpay.com'],
         'frame-ancestors': ["'none'"],
         'upgrade-insecure-requests': env.NODE_ENV === 'production' ? [] : null,
       },

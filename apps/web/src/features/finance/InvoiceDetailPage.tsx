@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { Ban, Banknote, ChevronLeft, CreditCard, Pencil, Printer, Send, Trash, Undo2 } from 'lucide-react';
+import { Ban, Banknote, ChevronLeft, Pencil, Printer, Send, Trash, Undo2 } from 'lucide-react';
 import {
   INDIAN_STATES,
   TAX_MODE_LABELS,
@@ -28,6 +28,8 @@ import { cn, formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
 import { useCancelInvoice, useDeleteInvoice, useInvoice, useIssueInvoice, useRefundPayment } from './api';
 import { RecordPaymentDialog } from './components/RecordPaymentDialog';
 import { amountInWords, displayStatus, isDraftNumber } from './utils';
+import { InvoiceDocumentActions } from './slots/InvoiceDocumentActions';
+import { InvoicePaymentActions } from './slots/InvoicePaymentActions';
 
 const PRINT_CSS = `
 @media print {
@@ -109,15 +111,7 @@ export default function InvoiceDetailPage() {
               <Banknote className="size-4" /> Record payment
             </Button>
           )}
-          {payable && (
-            <Tooltip content="Online payments via Razorpay/Cashfree arrive in Phase 3">
-              <span>
-                <Button variant="outline" disabled>
-                  <CreditCard className="size-4" /> Pay online
-                </Button>
-              </span>
-            </Tooltip>
-          )}
+          {payable && <InvoicePaymentActions invoiceId={inv.id} invoiceNumber={inv.number} status={inv.status} balanceDue={inv.balanceDue} />}
           {payable && can('invoices.issue') && (
             <Tooltip content={hasPayments ? 'Refund recorded payments before cancelling' : 'Cancel this invoice'}>
               <span>
@@ -127,6 +121,7 @@ export default function InvoiceDetailPage() {
               </span>
             </Tooltip>
           )}
+          <InvoiceDocumentActions invoiceId={inv.id} invoiceNumber={inv.number} status={inv.status} />
           <Button variant="outline" onClick={() => window.print()}>
             <Printer className="size-4" /> Print / Save as PDF
           </Button>

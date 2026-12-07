@@ -35,6 +35,9 @@ import {
   useUpdateTask,
 } from '../api';
 import { STATUS_LABEL, TaskStatusBadge, TaskTypeIcon, parseLabels, priorityOptions, severityOptions, statusOptions, typeOptions } from './meta';
+import { TaskClientVisibility } from '../slots/TaskClientVisibility';
+import { TaskDevelopmentPanel } from '../slots/TaskDevelopmentPanel';
+import { TaskTimePanel } from '../slots/TaskTimePanel';
 
 /** URL-synced drawer state: `?task=<id>` opens the drawer anywhere it is mounted. */
 export function useTaskDrawer() {
@@ -170,6 +173,9 @@ function TaskDetail({ task, onClose, onOpenTask }: { task: TaskDetailDto; onClos
           )}
           <Subtasks task={task} onOpenTask={onOpenTask} />
           <Dependencies task={task} onOpenTask={onOpenTask} canEdit={canEdit} />
+          <TaskTimePanel taskId={task.id} projectId={task.project.id} />
+          <TaskDevelopmentPanel taskId={task.id} taskKey={task.key} />
+          <TaskClientVisibility taskId={task.id} projectId={task.project.id} />
           <Tabs defaultValue="comments">
             <TabsList>
               <TabsTrigger value="comments">

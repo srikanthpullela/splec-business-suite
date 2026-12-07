@@ -13,6 +13,17 @@ export class ConnectorRegistry {
     }
   }
 
+  /**
+   * Registers a connector from another feature module (call from that module's `onModuleInit`).
+   * Only providers that are not `coming_soon` in the shared catalog may be registered.
+   */
+  register(connector: Connector): void {
+    if (connector.provider.availability === 'coming_soon') {
+      throw new Error(`Connector ${connector.key} is marked coming_soon in the catalog`);
+    }
+    this.byKey.set(connector.key, connector);
+  }
+
   get(key: string): Connector | undefined {
     return this.byKey.get(key);
   }

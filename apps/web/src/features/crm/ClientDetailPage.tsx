@@ -33,6 +33,7 @@ import { ActivityComposer, ActivityTimeline } from './components/ActivityTimelin
 import { ClientFormDialog } from './components/ClientFormDialog';
 import { ContactDialog } from './components/ContactDialog';
 import { MemberChip } from './components/shared';
+import { ClientPortalAccessCard } from './slots/ClientPortalAccessCard';
 
 const TABS = ['overview', 'contacts', 'projects', 'invoices', 'activity'] as const;
 type Tab = (typeof TABS)[number];
@@ -153,6 +154,7 @@ function ClientDetail({ client }: { client: ClientDetailDto }) {
         </TabsList>
         <TabsContent value="overview" className="pt-4">
           <Overview client={client} />
+          <ClientPortalAccessCard clientId={client.id} clientName={client.name} />
         </TabsContent>
         <TabsContent value="contacts" className="pt-4">
           <Contacts clientId={client.id} canEdit={canUpdate} />

@@ -54,6 +54,22 @@ const PlatformOverviewPage = lazy(() => import('@/features/platform/PlatformOver
 const PlatformTenantsPage = lazy(() => import('@/features/platform/PlatformTenantsPage'));
 const PlatformPlansPage = lazy(() => import('@/features/platform/PlatformPlansPage'));
 const ComingSoonPage = lazy(() => import('@/features/misc/ComingSoonPage'));
+// Phase 3–5
+const QuotationsPage = lazy(() => import('@/features/quotes/QuotationsPage'));
+const QuotationEditorPage = lazy(() => import('@/features/quotes/QuotationEditorPage'));
+const QuotationDetailPage = lazy(() => import('@/features/quotes/QuotationDetailPage'));
+const PublicQuotePage = lazy(() => import('@/features/quotes/PublicQuotePage'));
+const PublicPayPage = lazy(() => import('@/features/pay/PublicPayPage'));
+const SprintsPage = lazy(() => import('@/features/agile/SprintsPage'));
+const SprintDetailPage = lazy(() => import('@/features/agile/SprintDetailPage'));
+const ReleasesPage = lazy(() => import('@/features/agile/ReleasesPage'));
+const ReleaseDetailPage = lazy(() => import('@/features/agile/ReleaseDetailPage'));
+const TimeTrackingPage = lazy(() => import('@/features/time/TimeTrackingPage'));
+const GithubIntegrationPage = lazy(() => import('@/features/integrations/github/GithubIntegrationPage'));
+const JiraIntegrationPage = lazy(() => import('@/features/integrations/jira/JiraIntegrationPage'));
+const RazorpayIntegrationPage = lazy(() => import('@/features/integrations/razorpay/RazorpayIntegrationPage'));
+const PortalApp = lazy(() => import('@/features/portal/PortalApp'));
+const PortalSettingsPage = lazy(() => import('@/features/portal/PortalSettingsPage'));
 
 /** Public page with its own full-screen loading fallback. */
 function standalone(Page: Page) {
@@ -91,6 +107,10 @@ function platform(Page: Page) {
 function IndexRedirect() {
   const { session } = useAuth();
   const access = { permissions: session?.permissions ?? [], isPlatformAdmin: !!session?.user.isPlatformAdmin };
+  // Client (portal-only) users land in the client portal.
+  if (access.permissions.includes('portal.access') && !access.permissions.includes('dashboard.view')) {
+    return <Navigate to="/portal" replace />;
+  }
   const first = ALL_NAV_ITEMS.find((i) => i.status === 'live' && !i.platformOnly && canSeeItem(i, access));
   return <Navigate to={first?.path ?? '/account'} replace />;
 }
@@ -102,6 +122,18 @@ export const appRoutes: RouteObject[] = [
   { path: '/reset-password', element: standalone(ResetPasswordPage) },
   { path: '/verify-email', element: standalone(VerifyEmailPage) },
   { path: '/invite/:token', element: standalone(AcceptInvitationPage) },
+  // Public share links (no account needed): invoice payment and quotation approval.
+  { path: '/pay/:token', element: standalone(PublicPayPage) },
+  { path: '/q/:token', element: standalone(PublicQuotePage) },
+  // Client portal: its own layout and nested routes (see features/portal/PortalApp.tsx).
+  {
+    path: '/portal/*',
+    element: (
+      <RequireAuth>
+        <RequirePermission perms={['portal.access']}>{standalone(PortalApp)}</RequirePermission>
+      </RequireAuth>
+    ),
+  },
   {
     path: '/no-company',
     element: <RequireAuth requireCompany={false}>{standalone(NoCompanyPage)}</RequireAuth>,
@@ -145,10 +177,25 @@ export const appRoutes: RouteObject[] = [
           { path: 'finance/payments', element: page(PaymentsPage, nav('/finance/payments')) },
           { path: 'finance/expenses', element: page(ExpensesPage, nav('/finance/expenses')) },
           { path: 'finance/reports', element: page(FinancialReportsPage, nav('/finance/reports')) },
+          { path: 'finance/quotations', element: page(QuotationsPage, nav('/finance/quotations')) },
+          { path: 'finance/quotations/new', element: page(QuotationEditorPage, ['quotations.create']) },
+          { path: 'finance/quotations/:id', element: page(QuotationDetailPage, nav('/finance/quotations')) },
+          { path: 'finance/quotations/:id/edit', element: page(QuotationEditorPage, ['quotations.update']) },
+          { path: 'crm/proposals', element: page(QuotationsPage, nav('/crm/proposals')) },
+
+          { path: 'sprints', element: page(SprintsPage, nav('/sprints')) },
+          { path: 'sprints/:id', element: page(SprintDetailPage, nav('/sprints')) },
+          { path: 'releases', element: page(ReleasesPage, nav('/releases')) },
+          { path: 'releases/:id', element: page(ReleaseDetailPage, nav('/releases')) },
+          { path: 'time', element: page(TimeTrackingPage, nav('/time')) },
 
           { path: 'integrations', element: page(MarketplacePage, nav('/integrations')) },
           { path: 'integrations/connected', element: page(ConnectedAppsPage, nav('/integrations/connected')) },
           { path: 'integrations/webhooks', element: page(WebhooksPage, nav('/integrations/webhooks')) },
+          { path: 'integrations/github', element: page(GithubIntegrationPage, ['integrations.view']) },
+          { path: 'integrations/jira', element: page(JiraIntegrationPage, ['integrations.view']) },
+          { path: 'integrations/razorpay', element: page(RazorpayIntegrationPage, ['integrations.view']) },
+          { path: 'settings/client-portal', element: page(PortalSettingsPage, ['portal.manage']) },
 
           { path: 'notifications', element: page(NotificationsPage) },
           { path: 'account', element: page(AccountPage) },

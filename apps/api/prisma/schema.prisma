@@ -278,6 +278,43 @@ enum IntegrationStatus {
   DISCONNECTED
 }
 
+enum QuotationStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+}
+
+enum PaymentOrderStatus {
+  CREATED
+  PAID
+  FAILED
+  EXPIRED
+}
+
+enum InboundWebhookStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum TimesheetStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum ReleaseStatus {
+  PLANNED
+  IN_PROGRESS
+  RELEASED
+  CANCELLED
+}
+
 enum OutboxStatus {
   PENDING
   PROCESSING
@@ -334,6 +371,17 @@ model Tenant {
   integrations     IntegrationConnection[]
   webhookEndpoints WebhookEndpoint[]
   webhookDeliveries WebhookDelivery[]
+  quotations        Quotation[]
+  quotationItems    QuotationItem[]
+  shareLinks        ShareLink[]
+  paymentOrders     PaymentOrder[]
+  inboundWebhooks   InboundWebhookEvent[]
+  timeEntries       TimeEntry[]
+  timesheets        Timesheet[]
+  releases          Release[]
+  externalLinks     ExternalLink[]
+  repositoryLinks   RepositoryLink[]
+  portalAccess      ClientPortalAccess[]
 
   @@map("tenants")
 }
@@ -480,6 +528,7 @@ model CompanyProfile {
   invoicePrefix        String       @default("INV") @map("invoice_prefix")
   invoiceNextNumber    Int          @default(1) @map("invoice_next_number")
   quotePrefix          String       @default("QT") @map("quote_prefix")
+  quoteNextNumber      Int          @default(1) @map("quote_next_number")
   brandColor           String?      @map("brand_color")
   settings             Json         @default("{}")
   createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -563,6 +612,9 @@ model Membership {
   taskComments       TaskComment[]
   taskActivities     TaskActivity[]
   notifications      Notification[]
+  timeEntries        TimeEntry[]
+  timesheets         Timesheet[]      @relation("TimesheetOwner")
+  portalAccess       ClientPortalAccess?
 
   @@unique([tenantId, userId])
   @@index([userId])
@@ -577,6 +629,8 @@ model Invitation {
   roleId       String           @map("role_id") @db.Uuid
   departmentId String?          @map("department_id") @db.Uuid
   designation  String?
+  /// Set for client-portal invitations: the client this person will represent.
+  clientId     String?          @map("client_id") @db.Uuid
   invitedById  String           @map("invited_by_id") @db.Uuid
   tokenHash    String           @unique @map("token_hash")
   status       InvitationStatus @default(PENDING)
@@ -709,6 +763,8 @@ model Client {
   payments      Payment[]
   crmActivities CrmActivity[]
   leads         Lead[]          @relation("LeadConvertedClient")
+  quotations    Quotation[]
+  portalAccess  ClientPortalAccess[]
 
   @@index([tenantId, name])
   @@index([tenantId, status])
@@ -851,6 +907,10 @@ model Project {
   tasks      Task[]
   invoices   Invoice[]
   expenses   Expense[]
+  quotations Quotation[]
+  timeEntries TimeEntry[]
+  releases   Release[]
+  repositories RepositoryLink[]
 
   @@unique([tenantId, code])
   @@index([tenantId, status])
@@ -908,7 +968,11 @@ model Sprint {
   goal      String?
   startDate DateTime?    @map("start_date") @db.Date
   endDate   DateTime?    @map("end_date") @db.Date
-  status    SprintStatus @default(PLANNED)
+  status      SprintStatus @default(PLANNED)
+  startedAt   DateTime?    @map("started_at") @db.Timestamptz(3)
+  completedAt DateTime?    @map("completed_at") @db.Timestamptz(3)
+  /// Story points committed when the sprint started (for burndown/velocity).
+  committedPoints Int?     @map("committed_points")
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -938,6 +1002,9 @@ model Task {
   epicId        String?      @map("epic_id") @db.Uuid
   milestoneId   String?      @map("milestone_id") @db.Uuid
   sprintId      String?      @map("sprint_id") @db.Uuid
+  releaseId     String?      @map("release_id") @db.Uuid
+  /// Shown to the client in the portal (task is a deliverable they can follow).
+  clientVisible Boolean      @default(false) @map("client_visible")
   startDate     DateTime?    @map("start_date") @db.Date
   dueDate       DateTime?    @map("due_date") @db.Date
   estimateHours Decimal?     @map("estimate_hours") @db.Decimal(7, 2)
@@ -962,6 +1029,8 @@ model Task {
   epicTasks  Task[]           @relation("TaskEpic")
   milestone  Milestone?       @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   sprint     Sprint?          @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  release    Release?         @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  timeEntries TimeEntry[]
   comments   TaskComment[]
   activities TaskActivity[]
   dependsOn  TaskDependency[] @relation("TaskDependencyFrom")
@@ -1064,6 +1133,8 @@ model Invoice {
   project  Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
   items    InvoiceItem[]
   payments Payment[]
+  paymentOrders PaymentOrder[]
+  quotation Quotation? @relation("QuotationInvoice")
 
   @@unique([tenantId, number])
   @@index([tenantId, status, dueDate])
@@ -1240,7 +1311,9 @@ model IntegrationConnection {
   createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  externalLinks   ExternalLink[]
+  repositoryLinks RepositoryLink[]
 
   @@index([tenantId, provider])
   @@map("integration_connections")
@@ -1285,4 +1358,296 @@ model WebhookDelivery {
   @@unique([endpointId, eventId])
   @@index([tenantId, createdAt])
   @@map("webhook_deliveries")
+}
+
+// ─────────────────── Phase 3: quotations, share links, gateways ───────────────────
+
+model Quotation {
+  id                     String          @id @default(uuid(7)) @db.Uuid
+  tenantId               String          @map("tenant_id") @db.Uuid
+  number                 String
+  title                  String
+  clientId               String          @map("client_id") @db.Uuid
+  leadId                 String?         @map("lead_id") @db.Uuid
+  projectId              String?         @map("project_id") @db.Uuid
+  status                 QuotationStatus @default(DRAFT)
+  version                Int             @default(1)
+  /// Previous version this quotation revises (versioning chain).
+  previousVersionId      String?         @unique @map("previous_version_id") @db.Uuid
+  issueDate              DateTime        @map("issue_date") @db.Date
+  validUntil             DateTime        @map("valid_until") @db.Date
+  currency               String          @default("INR")
+  taxMode                TaxMode         @default(INTRA_STATE) @map("tax_mode")
+  placeOfSupplyStateCode String?         @map("place_of_supply_state_code")
+  subtotal               Decimal         @default(0) @db.Decimal(14, 2)
+  discountTotal          Decimal         @default(0) @map("discount_total") @db.Decimal(14, 2)
+  taxableAmount          Decimal         @default(0) @map("taxable_amount") @db.Decimal(14, 2)
+  cgstTotal              Decimal         @default(0) @map("cgst_total") @db.Decimal(14, 2)
+  sgstTotal              Decimal         @default(0) @map("sgst_total") @db.Decimal(14, 2)
+  igstTotal              Decimal         @default(0) @map("igst_total") @db.Decimal(14, 2)
+  taxTotal               Decimal         @default(0) @map("tax_total") @db.Decimal(14, 2)
+  total                  Decimal         @default(0) @db.Decimal(14, 2)
+  paymentTerms           String?         @map("payment_terms")
+  deliveryTimeline       String?         @map("delivery_timeline")
+  introduction           String?
+  notes                  String?
+  terms                  String?
+  sellerSnapshot         Json?           @map("seller_snapshot")
+  buyerSnapshot          Json?           @map("buyer_snapshot")
+  sentAt                 DateTime?       @map("sent_at") @db.Timestamptz(3)
+  respondedAt            DateTime?       @map("responded_at") @db.Timestamptz(3)
+  respondedByName        String?         @map("responded_by_name")
+  rejectionReason        String?         @map("rejection_reason")
+  convertedInvoiceId     String?         @unique @map("converted_invoice_id") @db.Uuid
+  createdById            String?         @map("created_by_id") @db.Uuid
+  createdAt              DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt              DateTime?       @map("deleted_at") @db.Timestamptz(3)
+
+  tenant           Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  client           Client          @relation(fields: [clientId], references: [id], onDelete: NoAction)
+  project          Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  previousVersion  Quotation?      @relation("QuotationVersions", fields: [previousVersionId], references: [id], onDelete: SetNull)
+  nextVersion      Quotation?      @relation("QuotationVersions")
+  convertedInvoice Invoice?        @relation("QuotationInvoice", fields: [convertedInvoiceId], references: [id], onDelete: SetNull)
+  items            QuotationItem[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([tenantId, clientId])
+  @@map("quotations")
+}
+
+model QuotationItem {
+  id              String  @id @default(uuid(7)) @db.Uuid
+  tenantId        String  @map("tenant_id") @db.Uuid
+  quotationId     String  @map("quotation_id") @db.Uuid
+  description     String
+  hsnSac          String? @map("hsn_sac")
+  quantity        Decimal @db.Decimal(12, 3)
+  unitPrice       Decimal @map("unit_price") @db.Decimal(14, 2)
+  discountPercent Decimal @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  taxRate         Decimal @default(18) @map("tax_rate") @db.Decimal(5, 2)
+  taxableAmount   Decimal @map("taxable_amount") @db.Decimal(14, 2)
+  cgstAmount      Decimal @default(0) @map("cgst_amount") @db.Decimal(14, 2)
+  sgstAmount      Decimal @default(0) @map("sgst_amount") @db.Decimal(14, 2)
+  igstAmount      Decimal @default(0) @map("igst_amount") @db.Decimal(14, 2)
+  total           Decimal @db.Decimal(14, 2)
+  position        Int     @default(0)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, quotationId])
+  @@map("quotation_items")
+}
+
+/// Public, revocable, expiring links for documents shared outside the app
+/// (invoice pay page, quotation approval). Only SHA-256 hashes of tokens are stored.
+model ShareLink {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  entityType  String    @map("entity_type")
+  entityId    String    @map("entity_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash")
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  lastViewedAt DateTime? @map("last_viewed_at") @db.Timestamptz(3)
+  viewCount   Int       @default(0) @map("view_count")
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, entityType, entityId])
+  @@map("share_links")
+}
+
+/// Checkout order created with a payment gateway for an invoice.
+model PaymentOrder {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  tenantId       String             @map("tenant_id") @db.Uuid
+  invoiceId      String             @map("invoice_id") @db.Uuid
+  gateway        PaymentGateway
+  gatewayOrderId String             @map("gateway_order_id")
+  amount         Decimal            @db.Decimal(14, 2)
+  currency       String             @default("INR")
+  status         PaymentOrderStatus @default(CREATED)
+  paymentId      String?            @map("payment_id") @db.Uuid
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  paidAt         DateTime?          @map("paid_at") @db.Timestamptz(3)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, gateway, gatewayOrderId])
+  @@index([tenantId, invoiceId])
+  @@map("payment_orders")
+}
+
+/// Inbound webhook log (payment gateways, GitHub, Jira…): signature result + idempotency by provider event id.
+model InboundWebhookEvent {
+  id             String               @id @default(uuid(7)) @db.Uuid
+  tenantId       String               @map("tenant_id") @db.Uuid
+  provider       String
+  eventId        String               @map("event_id")
+  eventType      String?              @map("event_type")
+  signatureValid Boolean              @map("signature_valid")
+  payload        Json
+  status         InboundWebhookStatus @default(RECEIVED)
+  error          String?
+  receivedAt     DateTime             @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt    DateTime?            @map("processed_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, provider, eventId])
+  @@index([tenantId, receivedAt])
+  @@map("inbound_webhook_events")
+}
+
+// ─────────────────── Phase 4: time tracking, releases, dev integrations ───────────────────
+
+model TimeEntry {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  membershipId    String    @map("membership_id") @db.Uuid
+  projectId       String?   @map("project_id") @db.Uuid
+  taskId          String?   @map("task_id") @db.Uuid
+  timesheetId     String?   @map("timesheet_id") @db.Uuid
+  description     String?
+  startedAt       DateTime  @map("started_at") @db.Timestamptz(3)
+  /// Null while the timer is running.
+  endedAt         DateTime? @map("ended_at") @db.Timestamptz(3)
+  durationMinutes Int?      @map("duration_minutes")
+  isBillable      Boolean   @default(true) @map("is_billable")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  project    Project?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  task       Task?      @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  timesheet  Timesheet? @relation(fields: [timesheetId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, membershipId, startedAt])
+  @@index([tenantId, projectId, startedAt])
+  @@index([tenantId, taskId])
+  @@map("time_entries")
+}
+
+model Timesheet {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  tenantId        String          @map("tenant_id") @db.Uuid
+  membershipId    String          @map("membership_id") @db.Uuid
+  /// Monday of the ISO week (company timezone).
+  weekStart       DateTime        @map("week_start") @db.Date
+  status          TimesheetStatus @default(DRAFT)
+  totalMinutes    Int             @default(0) @map("total_minutes")
+  billableMinutes Int             @default(0) @map("billable_minutes")
+  submittedAt     DateTime?       @map("submitted_at") @db.Timestamptz(3)
+  decidedById     String?         @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime?       @map("decided_at") @db.Timestamptz(3)
+  rejectionReason String?         @map("rejection_reason")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  membership Membership  @relation("TimesheetOwner", fields: [membershipId], references: [id], onDelete: Cascade)
+  entries    TimeEntry[]
+
+  @@unique([tenantId, membershipId, weekStart])
+  @@index([tenantId, status])
+  @@map("timesheets")
+}
+
+model Release {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  tenantId    String        @map("tenant_id") @db.Uuid
+  projectId   String        @map("project_id") @db.Uuid
+  name        String
+  version     String?
+  description String?
+  status      ReleaseStatus @default(PLANNED)
+  targetDate  DateTime?     @map("target_date") @db.Date
+  releasedAt  DateTime?     @map("released_at") @db.Timestamptz(3)
+  notes       String?
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks   Task[]
+
+  @@unique([tenantId, projectId, name])
+  @@index([tenantId, status])
+  @@map("releases")
+}
+
+/// Mapping between Splec records and external objects (GitHub commits/PRs/runs, Jira issues/projects).
+/// The unique key prevents duplicate imports/links.
+model ExternalLink {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  connectionId String?  @map("connection_id") @db.Uuid
+  provider     String
+  externalType String   @map("external_type")
+  externalId   String   @map("external_id")
+  url          String?
+  title        String?
+  state        String?
+  data         Json?
+  entityType   String   @map("entity_type")
+  entityId     String   @map("entity_id") @db.Uuid
+  occurredAt   DateTime? @map("occurred_at") @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connection IntegrationConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, provider, externalType, externalId, entityType, entityId])
+  @@index([tenantId, entityType, entityId])
+  @@map("external_links")
+}
+
+/// A source repository linked to a project (e.g. GitHub owner/repo), with its webhook secret.
+model RepositoryLink {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  connectionId     String   @map("connection_id") @db.Uuid
+  projectId        String   @map("project_id") @db.Uuid
+  provider         String
+  repoFullName     String   @map("repo_full_name")
+  webhookSecretEnc String?  @map("webhook_secret_enc")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connection IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  project    Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, provider, repoFullName])
+  @@index([tenantId, projectId])
+  @@map("repository_links")
+}
+
+// ─────────────────── Phase 5: client portal ───────────────────
+
+/// Grants a membership with the `client` role access to one client's portal.
+model ClientPortalAccess {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  membershipId String   @unique @map("membership_id") @db.Uuid
+  clientId     String   @map("client_id") @db.Uuid
+  createdById  String?  @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  client     Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, clientId])
+  @@map("client_portal_access")
 }

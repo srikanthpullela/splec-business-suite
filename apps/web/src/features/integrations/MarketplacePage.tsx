@@ -284,7 +284,12 @@ export default function MarketplacePage() {
                   ) : (
                     <p className="text-sm text-muted-foreground">Ask an admin with webhook permissions to set this up.</p>
                   )
-                ) : null}
+                ) : (
+                  // Beta connectors have their own setup page (Razorpay, GitHub, Jira).
+                  <Button onClick={() => navigate(`/integrations/${open.key}`)}>
+                    {open.connected ? 'Manage' : can('integrations.manage') ? 'Set up' : 'View details'} <ArrowRight />
+                  </Button>
+                )}
               </SheetFooter>
             </>
           )}

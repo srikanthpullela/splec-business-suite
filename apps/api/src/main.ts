@@ -20,7 +20,8 @@ function loadDotEnv(file = path.resolve(process.cwd(), '.env')) {
 async function main() {
   loadDotEnv();
   const env = loadEnv();
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // rawBody: lets webhook receivers verify provider signatures over the exact bytes received.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   configureApp(app);
   await app.listen(env.PORT, '0.0.0.0');
   console.log(`🚀 Splec API listening on http://localhost:${env.PORT}/api/v1  (docs: /api/docs)`);

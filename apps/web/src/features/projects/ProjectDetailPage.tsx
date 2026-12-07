@@ -29,6 +29,7 @@ import { TaskDrawer, useTaskDrawer } from '@/features/tasks/components/TaskDrawe
 import { TaskFormDialog } from '@/features/tasks/components/TaskFormDialog';
 import { TaskTable } from '@/features/tasks/components/TaskTable';
 import { priorityOptions, statusOptions, typeOptions } from '@/features/tasks/components/meta';
+import { ProjectRepositoriesCard } from './slots/ProjectRepositoriesCard';
 
 const TABS = ['overview', 'board', 'list', 'backlog', 'milestones', 'team', 'settings'] as const;
 type Tab = (typeof TABS)[number];
@@ -120,6 +121,7 @@ export default function ProjectDetailPage() {
         </TabsList>
         <TabsContent value="overview">
           <OverviewTab project={p} onTab={setTab} />
+          <ProjectRepositoriesCard projectId={p.id} />
         </TabsContent>
         <TabsContent value="board">
           <BoardTab projectId={p.id} onOpenTask={drawer.open} />

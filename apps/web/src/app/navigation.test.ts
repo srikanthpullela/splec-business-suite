@@ -19,8 +19,9 @@ describe('filterNavigation', () => {
   });
 
   it('shows "soon" items when their permissions match', () => {
-    const visible = ids(filterNavigation(NAV_SECTIONS, { permissions: ['invoices.view'], isPlatformAdmin: false }));
-    expect(visible).toEqual(expect.arrayContaining(['quotations', 'invoices', 'proposals']));
+    const visible = ids(filterNavigation(NAV_SECTIONS, { permissions: ['reports.view'], isPlatformAdmin: false }));
+    expect(visible).toEqual(expect.arrayContaining(['analytics', 'reports']));
+    expect(visible).not.toContain('quotations');
   });
 
   it('shows the platform section only to platform admins', () => {

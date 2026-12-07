@@ -87,6 +87,28 @@ export const PERMISSION_GROUPS = [
       { key: 'tasks.update', label: 'Edit tasks & change status' },
       { key: 'tasks.delete', label: 'Delete tasks' },
       { key: 'tasks.comment', label: 'Comment on tasks' },
+      { key: 'sprints.manage', label: 'Plan, start & complete sprints' },
+      { key: 'releases.manage', label: 'Manage releases' },
+    ],
+  },
+  {
+    module: 'time',
+    label: 'Time Tracking',
+    permissions: [
+      { key: 'time.track', label: 'Track own time & submit timesheets' },
+      { key: 'time.view_all', label: 'View everyone’s time entries & reports' },
+      { key: 'time.approve', label: 'Approve or reject timesheets' },
+    ],
+  },
+  {
+    module: 'sales',
+    label: 'Quotations & Proposals',
+    permissions: [
+      { key: 'quotations.view', label: 'View quotations' },
+      { key: 'quotations.create', label: 'Create quotations' },
+      { key: 'quotations.update', label: 'Edit draft quotations' },
+      { key: 'quotations.delete', label: 'Delete draft quotations' },
+      { key: 'quotations.send', label: 'Send, share & convert quotations' },
     ],
   },
   {
@@ -144,7 +166,10 @@ export const PERMISSION_GROUPS = [
   {
     module: 'portal',
     label: 'Client Portal',
-    permissions: [{ key: 'portal.access', label: 'Access the client portal' }],
+    permissions: [
+      { key: 'portal.access', label: 'Access the client portal' },
+      { key: 'portal.manage', label: 'Invite clients to the portal & manage what they see' },
+    ],
   },
 ] as const satisfies readonly PermissionGroup[];
 
