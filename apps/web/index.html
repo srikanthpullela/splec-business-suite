@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Splec Business Suite</title>
+    <meta name="description" content="Splec Business Suite — one platform for CRM, projects, people, finance and integrations." />
+    <meta name="theme-color" content="#5b3fe0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f0f17" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/splec-mark.svg" />
+    <link rel="apple-touch-icon" href="/splec-mark.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('splec-theme');
+          var theme = stored === 'light' || stored === 'dark' ? stored : 'system';
+          var dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          if (dark) root.classList.add('dark');
+          root.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Splec Business Suite requires JavaScript to run.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

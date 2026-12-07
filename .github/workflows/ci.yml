@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # The app role is NOT a superuser and has NOBYPASSRLS, so RLS is really enforced in tests.
+      TEST_DATABASE_URL: postgresql://splec_app:splec_app@localhost:5432/splec_test
+      DATABASE_URL: postgresql://splec_app:splec_app@localhost:5432/splec_test
+      DIRECT_DATABASE_URL: postgresql://splec_app:splec_app@localhost:5432/splec_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Create app role and test database
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE ROLE splec_app LOGIN PASSWORD 'splec_app' NOSUPERUSER NOBYPASSRLS CREATEDB"
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE splec_test OWNER splec_app"
+      - run: npm ci
+      - run: npm run build:shared
+      - run: npm run db:generate -w @splec/api
+      - run: npm run typecheck
+      - run: npm run test -w @splec/api
+      - run: npm run test:e2e -w @splec/api
+      - run: npm run test -w @splec/web
+      - run: npm run build

@@ -1,0 +1,100 @@
+import { Logger } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
+import type { NextFunction, Request, Response } from 'express';
+import helmet from 'helmet';
+import { createHash, randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadEnv } from './core/config/env';
+import { requestContextStorage } from './core/context/request-context';
+
+/** Locates the built web app (apps/web/dist) for single-service deployments. */
+function resolveWebDist(): string | null {
+  const env = loadEnv();
+  const candidates = [env.WEB_DIST_DIR, path.resolve(process.cwd(), '../web/dist'), path.resolve(__dirname, '../../../web/dist')];
+  for (const c of candidates) if (c && fs.existsSync(path.join(c, 'index.html'))) return c;
+  return null;
+}
+
+/** CSP hashes for inline <script> blocks in index.html (e.g. the no-flash theme script). */
+function inlineScriptHashes(indexHtml: string): string[] {
+  const hashes: string[] = [];
+  for (const m of indexHtml.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
+    if (m[1].trim()) hashes.push(`'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+  }
+  return hashes;
+}
+
+/** Shared HTTP setup for main.ts and e2e tests. */
+export function configureApp(app: NestExpressApplication) {
+  const env = loadEnv();
+  const logger = new Logger('Bootstrap');
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  // Request context (request id, ip, user agent; auth is attached by the AuthGuard).
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const incoming = req.headers['x-request-id'];
+    const requestId = typeof incoming === 'string' && /^[\w-]{8,64}$/.test(incoming) ? incoming : randomUUID();
+    res.setHeader('X-Request-Id', requestId);
+    requestContextStorage.run({ requestId, ip: req.ip, userAgent: req.headers['user-agent'] }, () => next());
+  });
+
+  const webDist = resolveWebDist();
+  const indexHtmlPath = webDist ? path.join(webDist, 'index.html') : null;
+  const scriptHashes = indexHtmlPath ? inlineScriptHashes(fs.readFileSync(indexHtmlPath, 'utf8')) : [];
+  const strict = helmet({
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        'script-src': ["'self'", ...scriptHashes],
+        'style-src': ["'self'", "'unsafe-inline'"],
+        'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+        'font-src': ["'self'", 'data:'],
+        'connect-src': ["'self'"],
+        'frame-ancestors': ["'none'"],
+        'upgrade-insecure-requests': env.NODE_ENV === 'production' ? [] : null,
+      },
+    },
+    crossOriginEmbedderPolicy: false,
+    strictTransportSecurity: env.NODE_ENV === 'production' ? { maxAge: 15552000, includeSubDomains: true } : false,
+  });
+  const relaxed = helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false });
+  app.use((req: Request, res: Response, next: NextFunction) => (req.path.startsWith('/api/docs') ? relaxed : strict)(req, res, next));
+
+  app.use(cookieParser());
+  app.useBodyParser('json', { limit: '1mb' });
+  const origins = env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
+  app.enableCors({ origin: origins, credentials: true, allowedHeaders: ['Content-Type', 'Authorization', 'X-Splec-CSRF', 'X-Request-Id', 'Idempotency-Key'] });
+  app.setGlobalPrefix('api/v1');
+
+  if (env.SWAGGER_ENABLED) {
+    const config = new DocumentBuilder()
+      .setTitle('Splec Business Suite API')
+      .setDescription(
+        'REST API for Splec Business Suite. Authenticate with `POST /api/v1/auth/login`, then send `Authorization: Bearer <accessToken>`. All business data is scoped to the company in the access token.',
+      )
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document, { jsonDocumentUrl: 'api/docs/openapi.json' });
+  }
+
+  if (webDist && indexHtmlPath) {
+    app.useStaticAssets(webDist, { index: false, maxAge: '1h', setHeaders: (res, file) => {
+      if (file.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } });
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if ((req.method === 'GET' || req.method === 'HEAD') && !req.path.startsWith('/api/') && req.accepts('html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+        return res.sendFile(indexHtmlPath);
+      }
+      next();
+    });
+    logger.log(`Serving web app from ${webDist}`);
+  }
+  app.enableShutdownHooks();
+}

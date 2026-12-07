@@ -1,0 +1,142 @@
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import {
+  type ChangePlanInput,
+  type PlanDto,
+  type PlanLimitViolation,
+  type PlanLimits,
+  type SubscriptionDto,
+} from '@splec/shared';
+import { AuditService } from '../../../core/audit/audit.service';
+import { requireAuth } from '../../../core/auth/auth.decorators';
+import { Db, type Tx } from '../../../core/db/db.service';
+import { assertFound, notFound } from '../../../core/errors/app-errors';
+import { isFreePlan, planLimits, toPlanDto } from './plan.mapper';
+
+const DAY_MS = 86_400_000;
+export const PAYMENT_COMING_SOON =
+  'Online payment for Splec plans is coming soon. Contact sales@splec.dev or ask the platform admin to change your plan.';
+const RESOURCE_LABELS: Record<keyof PlanLimits, string> = {
+  employees: 'team members',
+  projects: 'active projects',
+  integrations: 'integrations (connections + active webhook endpoints)',
+  storageGb: 'GB of storage',
+};
+
+export interface TenantUsage {
+  employees: number;
+  projects: number;
+  integrations: number;
+  storageGb: number;
+}
+
+/** Tenant-side view of the company's Splec subscription (platform billing — not the company's own invoicing). */
+@Injectable()
+export class SubscriptionService {
+  constructor(
+    private readonly db: Db,
+    private readonly audit: AuditService,
+  ) {}
+
+  async plans(): Promise<PlanDto[]> {
+    const rows = await this.db.prisma.plan.findMany({ where: { isPublic: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] });
+    return rows.map(toPlanDto);
+  }
+
+  static async usage(tx: Tx, tenantId: string): Promise<TenantUsage> {
+    const [employees, projects, connections, endpoints] = await Promise.all([
+      tx.membership.count({ where: { tenantId, status: 'ACTIVE' } }),
+      tx.project.count({ where: { tenantId, deletedAt: null, status: { not: 'CANCELLED' } } }),
+      tx.integrationConnection.count({ where: { tenantId, status: { not: 'DISCONNECTED' } } }),
+      tx.webhookEndpoint.count({ where: { tenantId, isActive: true } }),
+    ]);
+    return { employees, projects, integrations: connections + endpoints, storageGb: 0 };
+  }
+
+  static violations(usage: TenantUsage, limits: PlanLimits): PlanLimitViolation[] {
+    return (Object.keys(RESOURCE_LABELS) as (keyof PlanLimits)[])
+      .filter((k) => limits[k] !== null && usage[k] > (limits[k] as number))
+      .map((k) => ({ resource: k, used: usage[k], limit: limits[k] as number }));
+  }
+
+  get(): Promise<SubscriptionDto> {
+    const auth = requireAuth();
+    return this.db.tenant(async (tx) => {
+      const sub = assertFound(await tx.subscription.findUnique({ where: { tenantId: auth.tenantId! }, include: { plan: true } }), 'Subscription');
+      const usage = await SubscriptionService.usage(tx, auth.tenantId!);
+      const limits = planLimits(sub.plan);
+      const trialDaysLeft =
+        sub.status === 'TRIALING' && sub.trialEndsAt ? Math.max(0, Math.ceil((sub.trialEndsAt.getTime() - Date.now()) / DAY_MS)) : null;
+      return {
+        plan: toPlanDto(sub.plan),
+        status: sub.status,
+        billingCycle: sub.billingCycle,
+        trialEndsAt: sub.trialEndsAt?.toISOString() ?? null,
+        trialDaysLeft,
+        currentPeriodStart: sub.currentPeriodStart?.toISOString() ?? null,
+        currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
+        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+        usage: {
+          employees: { used: usage.employees, limit: limits.employees },
+          projects: { used: usage.projects, limit: limits.projects },
+          integrations: { used: usage.integrations, limit: limits.integrations },
+          storageGb: { used: 0, limit: limits.storageGb, note: 'File storage arrives with Documents (Phase 5)' },
+        },
+      };
+    });
+  }
+
+  async changePlan(input: Required<ChangePlanInput>): Promise<SubscriptionDto> {
+    const auth = requireAuth();
+    const plan = await this.db.prisma.plan.findUnique({ where: { key: input.planKey } });
+    if (!plan || (!plan.isPublic && plan.key !== 'free')) throw notFound('Plan');
+
+    const recordAttempt = (outcome: string, extra: Record<string, unknown> = {}) =>
+      this.db.tenant((tx) =>
+        this.audit.record(tx, {
+          action: 'subscription.change_requested',
+          entityType: 'subscription',
+          summary: `Requested plan change to ${plan.name} (${input.billingCycle.toLowerCase()}) — ${outcome}`,
+          changes: { planKey: plan.key, billingCycle: input.billingCycle, outcome, ...extra } as never,
+        }),
+      );
+
+    if (!isFreePlan(plan)) {
+      await recordAttempt('payment_required');
+      throw new HttpException({ message: PAYMENT_COMING_SOON, code: 'PAYMENT_REQUIRED', details: { planKey: plan.key } }, HttpStatus.PAYMENT_REQUIRED);
+    }
+
+    const result = await this.db.tenant(async (tx) => {
+      const sub = assertFound(await tx.subscription.findUnique({ where: { tenantId: auth.tenantId! }, include: { plan: true } }), 'Subscription');
+      const violations = SubscriptionService.violations(await SubscriptionService.usage(tx, auth.tenantId!), planLimits(plan));
+      if (violations.length) return { violations };
+      const now = new Date();
+      await tx.subscription.update({
+        where: { id: sub.id },
+        data: { planId: plan.id, status: 'ACTIVE', billingCycle: input.billingCycle, trialEndsAt: null, currentPeriodStart: now, currentPeriodEnd: null, cancelAtPeriodEnd: false },
+      });
+      const tenant = await tx.tenant.findUnique({ where: { id: auth.tenantId! } });
+      if (tenant && (tenant.status === 'TRIAL' || tenant.status === 'PAST_DUE')) {
+        await tx.tenant.update({ where: { id: tenant.id }, data: { status: 'ACTIVE' } });
+      }
+      await this.audit.record(tx, {
+        action: 'subscription.plan_changed',
+        entityType: 'subscription',
+        entityId: sub.id,
+        summary: `Switched plan from ${sub.plan.name} to ${plan.name}`,
+        changes: { plan: { from: sub.plan.key, to: plan.key }, status: { from: sub.status, to: 'ACTIVE' } },
+      });
+      return { violations: [] };
+    });
+
+    if (result.violations.length) {
+      await recordAttempt('over_limits', { violations: result.violations });
+      const list = result.violations.map((v) => `${RESOURCE_LABELS[v.resource]}: using ${v.used}, ${plan.name} allows ${v.limit}`).join('; ');
+      throw new HttpException(
+        { message: `Your current usage exceeds the ${plan.name} plan limits. Reduce ${list}.`, code: 'PLAN_LIMIT', details: { violations: result.violations } },
+        HttpStatus.CONFLICT,
+      );
+    }
+    return this.get();
+  }
+}
+

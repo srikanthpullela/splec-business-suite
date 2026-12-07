@@ -1,0 +1,100 @@
+/**
+ * Database seed (idempotent).
+ *
+ *   npm run db:seed -w @splec/api
+ *
+ * 1. Ensures SaaS plans exist.
+ * 2. Ensures the Platform Super Admin (SEED_ADMIN_EMAIL) exists and owns the real
+ *    "Splec Developers" company (created empty — it's a real tenant, not demo data).
+ * 3. When SEED_DEMO_DATA=true, creates the clearly-labelled demo company
+ *    "Nimbus Digital (Demo)" (tenants.is_demo = true) with realistic sample data and
+ *    demo users that share SEED_DEMO_PASSWORD, so people you share the app with can
+ *    explore every role.
+ */
+import 'reflect-metadata';
+process.env.OUTBOX_POLL_MS = '0';
+
+import { NestFactory } from '@nestjs/core';
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { AppModule } from '../app.module';
+import { PasswordService } from '../core/auth/password.service';
+import { Db } from '../core/db/db.service';
+import { CompaniesService } from '../modules/companies/companies.service';
+import { seedDemoData } from './demo-data';
+
+function loadDotEnv(file = path.resolve(process.cwd(), '.env')) {
+  if (!fs.existsSync(file)) return;
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!m || process.env[m[1]] !== undefined) continue;
+    process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+  }
+}
+
+function strongPassword() {
+  return `Sp-${randomBytes(9).toString('base64url')}9a`;
+}
+
+export async function runSeed() {
+  loadDotEnv();
+  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  const db = app.get(Db);
+  const passwords = app.get(PasswordService);
+  const companies = app.get(CompaniesService);
+  await companies.ensurePlans();
+
+  // ── Platform admin + real company ──────────────────────────────
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@splec.dev').toLowerCase();
+  let admin = await db.prisma.user.findUnique({ where: { email: adminEmail } });
+  let generatedAdminPassword: string | null = null;
+  if (!admin) {
+    const pwd = process.env.SEED_ADMIN_PASSWORD || (generatedAdminPassword = strongPassword());
+    admin = await db.prisma.user.create({
+      data: {
+        email: adminEmail,
+        firstName: 'Splec',
+        lastName: 'Admin',
+        passwordHash: await passwords.hash(pwd),
+        platformRole: 'SUPER_ADMIN',
+        emailVerifiedAt: new Date(),
+      },
+    });
+  } else if (admin.platformRole !== 'SUPER_ADMIN') {
+    admin = await db.prisma.user.update({ where: { id: admin.id }, data: { platformRole: 'SUPER_ADMIN' } });
+  }
+  const adminMemberships = await db.user(admin.id, (tx) => tx.membership.count({ where: { userId: admin!.id } }));
+  if (adminMemberships === 0) {
+    await db.transaction(async (tx) => {
+      const { tenant } = await companies.provisionTenant(tx, {
+        userId: admin!.id,
+        company: { name: 'Splec Developers', businessType: 'SOFTWARE_DEVELOPMENT', country: 'IN', currency: 'INR', timezone: 'Asia/Kolkata' },
+      });
+      await tx.companyProfile.update({
+        where: { tenantId: tenant.id },
+        data: { legalName: 'Splec Developers', state: 'Karnataka', stateCode: '29', city: 'Bengaluru', invoicePrefix: 'SPL' },
+      });
+      await tx.user.update({ where: { id: admin!.id }, data: { lastTenantId: tenant.id } });
+    });
+  }
+
+  // ── Demo company ───────────────────────────────────────────────
+  let demoSummary: string | null = null;
+  if ((process.env.SEED_DEMO_DATA ?? 'true') === 'true') {
+    demoSummary = await seedDemoData(app, process.env.SEED_DEMO_PASSWORD || 'SplecDemo@2026');
+  }
+
+  await app.close();
+
+  console.log('\n✔ Seed complete');
+  console.log(`  Platform admin: ${adminEmail}${generatedAdminPassword ? `  password: ${generatedAdminPassword}  (shown once — change it after signing in)` : ''}`);
+  if (demoSummary) console.log(demoSummary);
+}
+
+if (require.main === module) {
+  runSeed().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

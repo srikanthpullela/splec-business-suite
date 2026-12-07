@@ -1,0 +1,32 @@
+{
+  "name": "splec-business-suite",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Splec Business Suite — multi-tenant SaaS business operating system",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "db:start": "node scripts/dev-db.mjs",
+    "db:setup": "npm run db:migrate -w @splec/api && npm run db:seed -w @splec/api",
+    "build:shared": "npm run build -w @splec/shared",
+    "dev:api": "npm run dev -w @splec/api",
+    "dev:web": "npm run dev -w @splec/web",
+    "dev": "npm run build:shared && concurrently -k -n api,web -c blue,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "build": "npm run build -w @splec/shared && npm run build -w @splec/api && npm run build -w @splec/web",
+    "start": "npm run start -w @splec/api",
+    "typecheck": "npm run typecheck -w @splec/shared && npm run typecheck -w @splec/api && npm run typecheck -w @splec/web",
+    "test": "npm run test -w @splec/api && npm run test -w @splec/web",
+    "test:e2e": "npm run test:e2e -w @splec/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5",
+    "embedded-postgres": "^17.12.0-beta.19",
+    "pg": "^8.23.1",
+    "prettier": "^3.10.2"
+  }
+}

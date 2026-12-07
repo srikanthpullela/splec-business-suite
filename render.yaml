@@ -1,0 +1,55 @@
+# Render Blueprint — one free web service (API + web app) + one free PostgreSQL database.
+# Deploy: push this repo to GitHub → Render dashboard → New → Blueprint → select the repo.
+# Free tier notes: the web service sleeps after ~15 min idle (first request takes ~30–60 s);
+# Render's free Postgres expires after 30 days — for a permanent free DB use Neon/Supabase
+# and replace DATABASE_URL / DIRECT_DATABASE_URL (see docs/12-deployment.md).
+services:
+  - type: web
+    name: splec-business-suite
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:prod -w @splec/api
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: splec-db
+          property: connectionString
+      - key: DIRECT_DATABASE_URL
+        fromDatabase:
+          name: splec-db
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: SEED_ON_START
+        value: "true"
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: DEMO_LOGIN_ENABLED
+        value: "true"
+      - key: SEED_ADMIN_EMAIL
+        value: admin@splec.dev
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEMO_PASSWORD
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        value: "Splec Business Suite <no-reply@splec.dev>"
+
+databases:
+  - name: splec-db
+    plan: free
+    region: singapore
+    databaseName: splec
+    user: splec

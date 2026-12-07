@@ -1,0 +1,13 @@
+{
+  "name": "Splec Business Suite",
+  "short_name": "Splec",
+  "description": "One platform. Multiple businesses. Connected tools. Complete visibility.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#5b3fe0",
+  "icons": [
+    { "src": "/splec-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
