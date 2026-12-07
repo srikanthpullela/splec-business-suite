@@ -34,8 +34,8 @@ describe('initials', () => {
 describe('safeRedirect', () => {
   it('only allows same-origin relative paths', () => {
     expect(safeRedirect('/projects?x=1')).toBe('/projects?x=1');
-    expect(safeRedirect('//evil.com')).toBe('/dashboard');
-    expect(safeRedirect('https://evil.com')).toBe('/dashboard');
-    expect(safeRedirect(null)).toBe('/dashboard');
+    expect(safeRedirect('//evil.com')).toBe('/');
+    expect(safeRedirect('https://evil.com')).toBe('/');
+    expect(safeRedirect(null)).toBe('/');
   });
 });

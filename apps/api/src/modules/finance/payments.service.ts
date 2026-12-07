@@ -1,15 +1,38 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, type PaymentGateway, type PaymentMethod } from '@prisma/client';
 import type { Paginated, PaymentDto, PaymentListQuery, RecordPaymentInput, RefundInput } from '@splec/shared';
 import { pageArgs, paginated } from '../../common/pagination';
 import { dateOnly, money } from '../../common/serialize';
 import { AuditService } from '../../core/audit/audit.service';
 import { requireAuth } from '../../core/auth/auth.decorators';
+import { currentAuth } from '../../core/context/request-context';
 import { Db, type Tx } from '../../core/db/db.service';
 import { assertFound, conflict } from '../../core/errors/app-errors';
 import { EventsService } from '../../core/events/events.service';
 import { OPEN_INVOICE_STATUSES, isInvoiceOverdue, paymentInclude, toPaymentDto, todayIso, zonedStartOfDay } from './finance.utils';
 import { lockInvoice, statusAfterPayment } from './invoices.service';
+
+/** A payment confirmed by an online gateway (verified checkout signature, signed webhook or reconciliation). */
+export interface GatewayPaymentInput {
+  tenantId: string;
+  invoiceId: string;
+  gateway: Exclude<PaymentGateway, 'MANUAL'>;
+  gatewayPaymentId: string;
+  amount: Prisma.Decimal | string;
+  currency: string;
+  method: PaymentMethod;
+  reference?: string | null;
+  notes?: string | null;
+  receivedAt?: Date;
+}
+
+export interface GatewayPaymentResult {
+  payment: PaymentDto;
+  /** False when this gateway payment had already been recorded (idempotent repeat). */
+  created: boolean;
+  /** Amount received above the balance due (flagged for review), if any. */
+  overpaidBy: string | null;
+}
 
 @Injectable()
 export class PaymentsService {
@@ -113,6 +136,92 @@ export class PaymentsService {
       });
       return toPaymentDto(payment);
     });
+  }
+
+  /**
+   * Records money confirmed by a payment gateway. Works without a signed-in user (public checkout,
+   * webhooks) and is idempotent on (tenant, gateway, gatewayPaymentId): the invoice row lock serialises
+   * concurrent callers, and a repeat returns the existing payment with `created: false`.
+   * Money that was actually received is never rejected: an amount above the balance due (or a payment on a
+   * paid/cancelled invoice) is recorded, flagged in the notes and audit log, and the balance never goes negative.
+   */
+  recordGatewayPayment(input: GatewayPaymentInput): Promise<GatewayPaymentResult> {
+    const { tenantId } = input;
+    return this.db.tenant(
+      async (tx) => {
+        const exists = await tx.invoice.findFirst({ where: { id: input.invoiceId, tenantId }, select: { id: true } });
+        if (!exists) throw new BadRequestException({ message: 'Invoice not found', code: 'INVALID_INVOICE' });
+        await lockInvoice(tx, input.invoiceId);
+        const existing = await tx.payment.findFirst({
+          where: { tenantId, gateway: input.gateway, gatewayPaymentId: input.gatewayPaymentId },
+          include: paymentInclude,
+        });
+        if (existing) return { payment: toPaymentDto(existing), created: false, overpaidBy: null };
+
+        const inv = assertFound(await tx.invoice.findFirst({ where: { id: input.invoiceId, tenantId } }), 'Invoice');
+        const amount = new Prisma.Decimal(String(input.amount));
+        if (amount.lessThanOrEqualTo(0)) throw new BadRequestException({ message: 'Amount must be greater than 0', code: 'VALIDATION_ERROR' });
+        if (input.currency !== inv.currency) {
+          throw new BadRequestException({ message: `Payment currency ${input.currency} does not match the invoice currency ${inv.currency}`, code: 'CURRENCY_MISMATCH' });
+        }
+        // Open or already-paid invoices absorb the payment; a draft/cancelled invoice keeps its status and balance.
+        const applies = (OPEN_INVOICE_STATUSES as readonly string[]).includes(inv.status) || inv.status === 'PAID';
+        const excess = applies ? Prisma.Decimal.max(amount.sub(inv.balanceDue), 0) : amount;
+        const flags: string[] = [];
+        if (!applies) flags.push(`Received while the invoice was ${inv.status.toLowerCase()} — refund or re-invoice the client.`);
+        else if (excess.greaterThan(0)) flags.push(`Overpayment of ${money(excess)} ${inv.currency} above the balance due — refund or adjust the excess.`);
+
+        const profile = await tx.companyProfile.findUnique({ where: { tenantId } });
+        const tz = profile?.timezone ?? 'Asia/Kolkata';
+        const receiptNumber = await nextReceiptNumber(tx, tenantId);
+        const payment = await tx.payment.create({
+          data: {
+            tenantId,
+            invoiceId: inv.id,
+            clientId: inv.clientId,
+            amount,
+            currency: inv.currency,
+            method: input.method,
+            status: 'SUCCEEDED',
+            gateway: input.gateway,
+            gatewayPaymentId: input.gatewayPaymentId,
+            reference: input.reference ?? input.gatewayPaymentId,
+            notes: [input.notes, ...flags].filter(Boolean).join('\n') || null,
+            receiptNumber,
+            receivedAt: input.receivedAt ?? new Date(),
+            recordedById: currentAuth()?.membershipId ?? null,
+          },
+          include: paymentInclude,
+        });
+        const amountPaid = inv.amountPaid.add(amount);
+        const balanceDue = applies ? Prisma.Decimal.max(inv.total.sub(amountPaid), 0) : inv.balanceDue;
+        const status = applies ? statusAfterPayment(inv.status, inv.total, amountPaid, isInvoiceOverdue(inv, todayIso(tz))) : inv.status;
+        await tx.invoice.update({ where: { id: inv.id }, data: { amountPaid, balanceDue, status } });
+        await this.audit.record(tx, {
+          tenantId,
+          action: 'payment.recorded',
+          entityType: 'payment',
+          entityId: payment.id,
+          summary: `Recorded online payment of ${money(amount)} ${inv.currency} via ${input.gateway} (${input.method}) against ${inv.number} — receipt ${receiptNumber}${flags.length ? ' — needs review' : ''}`,
+          changes: {
+            gateway: input.gateway,
+            gatewayPaymentId: input.gatewayPaymentId,
+            invoiceStatus: { from: inv.status, to: status },
+            balanceDue: { from: money(inv.balanceDue), to: money(balanceDue) },
+            ...(excess.greaterThan(0) ? { overpaidBy: money(excess) } : {}),
+            ...(flags.length ? { review: flags } : {}),
+          },
+        });
+        await this.events.publish(
+          tx,
+          'payment.received',
+          { paymentId: payment.id, invoiceId: inv.id, invoiceNumber: inv.number, amount: money(amount)!, currency: inv.currency, clientId: inv.clientId, gateway: input.gateway },
+          { tenantId },
+        );
+        return { payment: toPaymentDto(payment), created: true, overpaidBy: excess.greaterThan(0) ? money(excess) : null };
+      },
+      { tenantId },
+    );
   }
 
   refund(id: string, input: RefundInput): Promise<PaymentDto> {

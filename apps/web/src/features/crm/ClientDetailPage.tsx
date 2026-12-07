@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { ArrowLeft, Building2, FolderKanban, Mail, MoreHorizontal, Pencil, Phone, Plus, Receipt, Star, Trash2, User, Wallet } from 'lucide-react';
+import { ArrowLeft, Building2, FilePen, FolderKanban, Mail, MoreHorizontal, Pencil, Phone, Plus, Receipt, Star, Trash2, User, Wallet } from 'lucide-react';
 import { enumLabel, type ClientContactDto, type ClientDetailDto } from '@splec/shared';
 import { useBreadcrumb } from '@/app/layout/Breadcrumbs';
 import { Badge, StatusBadge } from '@/components/ui/badge';
@@ -100,8 +100,15 @@ function ClientDetail({ client }: { client: ClientDetailDto }) {
           </span>
         }
         actions={
-          (canUpdate || can('clients.delete')) && (
+          (canUpdate || can('clients.delete') || can('quotations.create')) && (
             <>
+              {can('quotations.create') && (
+                <Button variant="outline" asChild>
+                  <Link to={`/finance/quotations/new?clientId=${client.id}`}>
+                    <FilePen /> New proposal
+                  </Link>
+                </Button>
+              )}
               {canUpdate && (
                 <Button variant="outline" onClick={() => setEditOpen(true)}>
                   <Pencil /> Edit

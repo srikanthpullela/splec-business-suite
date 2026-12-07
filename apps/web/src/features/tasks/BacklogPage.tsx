@@ -62,10 +62,12 @@ export default function BacklogPage() {
           </Link>
         )}
       </div>
-      <Alert variant="info" className="mb-5" title="Sprint planning arrives in Phase 4">
-        Sprints, velocity and burndown charts are on the roadmap. Until then, prioritise here and pull work into To do.
-        
-      </Alert>
+      {project && (
+        <Alert variant="info" className="mb-5" title="Ready to plan a sprint?">
+          Pull prioritised work into a sprint, then track its burndown and the team&apos;s velocity.{' '}
+          <Link to={`/sprints?projectId=${project.id}`}>Open {project.code} sprint planning →</Link>
+        </Alert>
+      )}
       {projects.isLoading ? (
         <Skeleton className="h-64 w-full" />
       ) : !projects.data?.length ? (

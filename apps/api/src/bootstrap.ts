@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
-import type { NextFunction, Request, Response } from 'express';
+import { json, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -67,6 +67,12 @@ export function configureApp(app: NestExpressApplication) {
   app.use((req: Request, res: Response, next: NextFunction) => (req.path.startsWith('/api/docs') ? relaxed : strict)(req, res, next));
 
   app.use(cookieParser());
+  // Inbound provider webhooks (GitHub pushes can be large) get a bigger limit and keep the raw
+  // bytes for signature verification; every other route stays at 1 MB.
+  app.use(
+    '/api/v1/webhooks',
+    json({ limit: '10mb', verify: (req: Request & { rawBody?: Buffer }, _res, buf) => { req.rawBody = buf; } }),
+  );
   app.useBodyParser('json', { limit: '1mb' });
   const origins = env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
   app.enableCors({ origin: origins, credentials: true, allowedHeaders: ['Content-Type', 'Authorization', 'X-Splec-CSRF', 'X-Request-Id', 'Idempotency-Key'] });

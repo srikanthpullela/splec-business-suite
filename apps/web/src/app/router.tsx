@@ -127,12 +127,9 @@ export const appRoutes: RouteObject[] = [
   { path: '/q/:token', element: standalone(PublicQuotePage) },
   // Client portal: its own layout and nested routes (see features/portal/PortalApp.tsx).
   {
+    // PortalApp checks portal.access itself (staff see a "this is the client view" notice).
     path: '/portal/*',
-    element: (
-      <RequireAuth>
-        <RequirePermission perms={['portal.access']}>{standalone(PortalApp)}</RequirePermission>
-      </RequireAuth>
-    ),
+    element: <RequireAuth>{standalone(PortalApp)}</RequireAuth>,
   },
   {
     path: '/no-company',

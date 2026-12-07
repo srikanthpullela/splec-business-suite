@@ -7,7 +7,7 @@ CRM & sales pipeline, projects, a built-in Jira-style task manager, people & rol
 marketplace, notifications and a data-driven command-center dashboard — with strict company-level data isolation.
 Its first customer is **Splec Developers**; it is built to be sold to businesses everywhere.
 
-> Status: **MVP (Phases 1–2 + first slice of Phase 3)**. See [docs/08-roadmap.md](docs/08-roadmap.md) for what's next.
+> Status: **Phases 1–5 delivered** (core, business management, finance, team & engineering, client portal) — integrations marked **Beta** where noted. See [docs/08-roadmap.md](docs/08-roadmap.md) for what's next (integration marketplace depth, AI assistant, commercial launch).
 > Anything not implemented is labelled *Coming soon* in the product — nothing is faked.
 
 ## What works today
@@ -16,13 +16,19 @@ Its first customer is **Splec Developers**; it is built to be sold to businesses
 |---|---|
 | Accounts & companies | Company registration & onboarding, login, email verification, password reset, TOTP two-factor auth, rotating refresh sessions with reuse detection, account lockout, company switcher, create additional companies, invitations by secure link |
 | Multi-tenancy | Shared schema + `tenant_id` everywhere + **PostgreSQL Row-Level Security (forced)** + app-level scoping, verified by e2e isolation tests |
-| Roles & permissions | 59 granular permissions, 8 system roles (Owner, Admin, Project Manager, Team Lead, Employee, Finance, Sales, Client) + custom roles, permission-matrix editor, menu filtered by permission |
+| Roles & permissions | 70 granular permissions, 8 system roles (Owner, Admin, Project Manager, Team Lead, Employee, Finance, Sales, Client) + custom roles, permission-matrix editor, menu filtered by permission |
 | Dashboard | Live KPIs, finance/project/task/workload/client charts, deadlines, alerts, quick actions, per-user customizable widgets |
 | CRM | Configurable pipeline Kanban, leads, activities/communication history, follow-ups, lead → client conversion without duplicates, analytics |
 | Clients | Clients, contacts, GSTIN/state, outstanding balances, activity |
 | Projects & delivery | Projects with health scoring, members, milestones; Jira-style tasks/bugs/stories with keys (e.g. `ZER-12`), Kanban, backlog, comments, activity, dependencies |
 | People | Employee directory & profiles, departments, branches, workload & utilization, invitations, deactivation |
-| Finance | GST invoices (CGST/SGST vs IGST, export), sequential FY numbering, issue/cancel, manual payments & receipts, refunds, overdue detection, expenses with approvals, financial reports (management figures, clearly labelled) |
+| Finance | GST invoices (CGST/SGST vs IGST, export), sequential FY numbering, issue/cancel, **PDF download & email**, manual payments & receipts, refunds, overdue detection, expenses with approvals, financial reports (management figures, clearly labelled) |
+| Quotations & proposals | Versioned GST quotations, PDF + email, public approval link (accept/decline), convert to invoice or project without re-typing |
+| Online payments (Beta) | Razorpay per company: public pay links, hosted Checkout (UPI/cards/net banking), signed webhooks, exactly-once reconciliation |
+| Time tracking | Timer, manual entries, weekly timesheets with approvals, billable vs non-billable, estimate vs actual, reports |
+| Agile | Sprint planning, start/complete with carry-over, burndown/burnup, velocity, releases with generated changelogs |
+| Dev integrations (Beta) | GitHub (repos ↔ projects, signed webhooks, commits/PRs/CI runs on tasks by key) and Jira Cloud (import & re-sync without duplicates) |
+| Client portal | Clients log in to see only their visible projects, deliverables, invoices (Pay now), quotes (approve), support requests and discussions |
 | Integrations | Marketplace with honest availability, encrypted per-tenant credentials framework, **signed outgoing webhooks** with retries & delivery log |
 | Platform | SaaS plans & trials, usage limits, Super Admin console (tenants, plans) without access to tenants' business data, audit logs |
 
@@ -47,6 +53,7 @@ Demo company **Nimbus Digital (Demo)** — every user's password is `SplecDemo@2
 | sneha.dev@demo.splec.dev · arjun.dev@demo.splec.dev · kavya.design@demo.splec.dev | Employee |
 | vikram.finance@demo.splec.dev | Finance Manager |
 | ananya.sales@demo.splec.dev | Sales Manager |
+| client@demo.splec.dev | Client portal user (Zenith Retail) — opens at `/portal` |
 
 Platform Super Admin: `admin@splec.dev` (owner of the real, empty **Splec Developers** company).
 
@@ -73,7 +80,7 @@ scripts/        Embedded dev database, production DB role hardening
 | `npm run dev` | API (watch) + web (Vite) |
 | `npm run typecheck` | Type-check shared, API and web |
 | `npm run test` | API unit tests + web tests |
-| `npm run test:e2e` | API end-to-end tests against the local test DB (incl. tenant isolation) |
+| `npm run test:e2e` | API end-to-end tests against the local test DB (incl. tenant isolation, client-portal isolation and a route-permission audit) |
 | `npm run build` | Production build (shared → API → web) |
 | `npm run start:prod -w @splec/api` | Migrate, optional seed, serve API + web on one port |
 

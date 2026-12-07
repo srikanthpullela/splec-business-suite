@@ -72,17 +72,22 @@ describe('Platform: integrations, webhooks, subscription, super admin (e2e)', ()
   });
 
   describe('integrations', () => {
-    it('catalog is honest: only webhooks available, statuses per tenant', async () => {
+    it('catalog is honest: only implemented connectors are connectable, statuses per tenant', async () => {
       const res = await a.as('get', '/api/v1/integrations/catalog').expect(200);
       expect(res.body).toHaveLength(INTEGRATION_PROVIDERS.length);
-      const available = res.body.filter((p: { availability: string }) => p.availability !== 'coming_soon').map((p: { key: string }) => p.key);
-      expect(available).toEqual(['webhooks']);
+      const connectable = res.body
+        .filter((p: { availability: string }) => p.availability !== 'coming_soon')
+        .map((p: { key: string }) => p.key)
+        .sort();
+      expect(connectable).toEqual(['github', 'jira', 'razorpay', 'webhooks']);
       const jira = res.body.find((p: { key: string }) => p.key === 'jira');
-      expect(jira).toMatchObject({ availability: 'coming_soon', connected: false, connectionCount: 0, lastError: null });
+      expect(jira).toMatchObject({ availability: 'beta', connected: false, connectionCount: 0, lastError: null });
+      const slack = res.body.find((p: { key: string }) => p.key === 'slack');
+      expect(slack).toMatchObject({ availability: 'coming_soon', connected: false });
     });
 
     it('connecting a coming-soon provider returns 400 NOT_AVAILABLE', async () => {
-      const res = await a.as('post', '/api/v1/integrations/jira/connect').send({}).expect(400);
+      const res = await a.as('post', '/api/v1/integrations/slack/connect').send({}).expect(400);
       expect(res.body.code).toBe('NOT_AVAILABLE');
       expect(res.body.message).toMatch(/coming soon/i);
       await a.as('post', '/api/v1/integrations/nope/connect').send({}).expect(404);

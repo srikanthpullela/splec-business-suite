@@ -118,6 +118,14 @@ export class NotificationAutomation implements OnModuleInit {
     const unique = new Map<string, Draft>();
     for (const d of drafts) if (!unique.has(d.recipient.id)) unique.set(d.recipient.id, d);
     if (!unique.size) return [];
+    // Staff notifications can contain internal details (comments, amounts, people) — never
+    // address them to client-portal users; the portal module sends its own client-safe ones.
+    const portalUsers = await tx.membership.findMany({
+      where: { tenantId: event.tenantId, id: { in: [...unique.keys()] }, role: { key: 'client' } },
+      select: { id: true },
+    });
+    for (const p of portalUsers) unique.delete(p.id);
+    if (!unique.size) return [];
     const dedupeKeys = [...new Set([...unique.values()].map((d) => d.dedupeKey).filter((k): k is string => !!k))];
     const existing = await tx.notification.findMany({
       where: {

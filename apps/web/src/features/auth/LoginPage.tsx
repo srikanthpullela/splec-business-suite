@@ -69,7 +69,7 @@ function CredentialsStep({
     try {
       const token = await demo.mutateAsync();
       await signInWithToken(token);
-      navigate('/dashboard', { replace: true });
+      navigate('/', { replace: true });
     } catch (err) {
       setDemoError(apiErrorMessage(err, 'The demo company is unavailable right now.'));
     }

@@ -26,7 +26,7 @@ export default function VerifyEmailPage() {
     if (verify.isSuccess && status === 'authenticated') void refreshSession();
   }, [verify.isSuccess, status, refreshSession]);
 
-  const continueTo = status === 'authenticated' ? '/dashboard' : '/login';
+  const continueTo = status === 'authenticated' ? '/' : '/login';
   const continueLabel = status === 'authenticated' ? 'Continue to dashboard' : 'Sign in';
 
   let content;

@@ -445,15 +445,17 @@ function Sidebar({ task, canEdit, save }: { task: TaskDetailDto; canEdit: boolea
         />
       </Field>
       <Field label="Logged (h)">
+        {/* Computed from time entries (Time Tracking) — log time instead of editing it here. */}
         <Input
           key={`act-${k}`}
           type="number"
-          min={0}
-          step="0.25"
           className={compact}
-          defaultValue={task.actualHours ? Number(task.actualHours) : ''}
-          disabled={!canEdit}
-          onBlur={(e) => num(e.target.value) !== (task.actualHours === null ? null : Number(task.actualHours)) && save({ actualHours: num(e.target.value) })}
+          value={task.actualHours ? Number(task.actualHours) : ''}
+          placeholder="—"
+          readOnly
+          disabled
+          title="Calculated from logged time"
+          aria-describedby={undefined}
         />
       </Field>
       <Field label="Labels">
@@ -833,6 +835,13 @@ function describe(a: TaskActivityDto): ReactNode {
       return <>marked it as blocked by {String(d.key)}</>;
     case 'DEPENDENCY_REMOVED':
       return <>removed the dependency on {String(d.key)}</>;
+    case 'COMMIT_LINKED':
+      return (
+        <>
+          linked commit <code className="font-mono text-xs">{String(d.shortSha ?? '')}</code>
+          {d.repo ? <> in {String(d.repo)}</> : null}: “{String(d.message ?? '')}”
+        </>
+      );
     case 'UPDATED': {
       const changes = (d.changes ?? {}) as Record<string, { from?: unknown; to?: unknown; changed?: boolean }>;
       const parts = Object.entries(changes).map(([field, c]) =>

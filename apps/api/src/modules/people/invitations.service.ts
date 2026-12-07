@@ -112,7 +112,7 @@ export class InvitationsService {
       if (pending) throw conflict(`${input.email} already has a pending invitation — resend or revoke it instead`, 'INVITATION_PENDING');
       // Stale (expired) pending invitations no longer count; mark them so the list stays accurate.
       await tx.invitation.updateMany({ where: { tenantId, email: input.email, status: 'PENDING' }, data: { status: 'EXPIRED' } });
-      await assertSeatsAvailable(tx, tenantId);
+      if (role.key !== 'client') await assertSeatsAvailable(tx, tenantId);
 
       const created = await tx.invitation.create({
         data: {
@@ -181,7 +181,7 @@ export class InvitationsService {
       const member = await tx.membership.findFirst({ where: { tenantId, status: 'ACTIVE', user: { email: inv.email } }, select: { id: true } });
       if (member) throw conflict(`${inv.email} is already an active member of this company`, 'ALREADY_MEMBER');
       // An expired invitation no longer holds a seat, so re-check the plan limit before reviving it.
-      if (effectiveStatus(inv) === 'EXPIRED') await assertSeatsAvailable(tx, tenantId);
+      if (effectiveStatus(inv) === 'EXPIRED' && inv.role.key !== 'client') await assertSeatsAvailable(tx, tenantId);
       const updated = await tx.invitation.update({
         where: { id },
         data: { status: 'PENDING', tokenHash: this.crypto.sha256(token), expiresAt: new Date(Date.now() + INVITE_TTL_MS) },
@@ -283,10 +283,11 @@ export class InvitationsService {
         if (existing && !existing.emailVerifiedAt) {
           await tx.user.update({ where: { id: existing.id }, data: { emailVerifiedAt: new Date() } });
         }
-        // The invited role may have been deleted meanwhile; fall back to the default employee role.
+        // The invited role may have been deleted meanwhile; fall back to the default employee role
+        // (or the client role for client-portal invitations — never escalate a client to staff).
         const role =
           (await tx.role.findFirst({ where: { id: inv.roleId, tenantId } })) ??
-          assertFound(await tx.role.findFirst({ where: { tenantId, key: 'employee' } }), 'Role');
+          assertFound(await tx.role.findFirst({ where: { tenantId, key: inv.clientId ? 'client' : 'employee' } }), 'Role');
 
         const prior = await tx.membership.findFirst({ where: { tenantId, userId: user.id } });
         if (prior?.status === 'ACTIVE') throw conflict('You are already a member of this company', 'ALREADY_MEMBER');
@@ -294,9 +295,21 @@ export class InvitationsService {
           ? await tx.membership.update({ where: { id: prior.id }, data: { status: 'ACTIVE', roleId: role.id, joinedAt: new Date() } })
           : await tx.membership.create({ data: { tenantId, userId: user.id, roleId: role.id } });
 
+        // Client-portal invitation: grant access to that client's portal (client users get no employee profile).
+        const client = inv.clientId ? await tx.client.findFirst({ where: { id: inv.clientId, tenantId, deletedAt: null }, select: { id: true } }) : null;
+        if (inv.clientId && !client) throw new GoneException({ message: 'This invitation is no longer valid. Ask your contact for a new one.', code: 'INVITATION_INVALID' });
+        if (client) {
+          await tx.clientPortalAccess.upsert({
+            where: { membershipId: membership.id },
+            create: { tenantId, membershipId: membership.id, clientId: client.id, createdById: inv.invitedById },
+            update: { clientId: client.id },
+          });
+        }
         const department = inv.departmentId ? await tx.department.findFirst({ where: { id: inv.departmentId, tenantId } }) : null;
         const profile = await tx.employeeProfile.findUnique({ where: { membershipId: membership.id } });
-        if (profile) {
+        if (client) {
+          // Client users are not employees: no employee profile or code.
+        } else if (profile) {
           await tx.employeeProfile.update({
             where: { membershipId: membership.id },
             data: {

@@ -33,7 +33,8 @@ function toConnectionDto(c: IntegrationConnection, users: Map<string, UserLite>)
     connectedBy: u ? { userId: u.id, name: `${u.firstName} ${u.lastName}`.trim(), email: u.email } : null,
     connectedAt: c.createdAt.toISOString(),
     synthetic: false,
-    manageUrl: null,
+    // Connectors with their own setup page (Razorpay, GitHub, Jira) are managed there.
+    manageUrl: ['razorpay', 'github', 'jira'].includes(c.provider) ? `/integrations/${c.provider}` : null,
     summary: null,
   };
 }

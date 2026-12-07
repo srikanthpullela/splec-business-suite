@@ -432,7 +432,8 @@ export type TaskActivityType =
   | 'UPDATED'
   | 'COMMENTED'
   | 'DEPENDENCY_ADDED'
-  | 'DEPENDENCY_REMOVED';
+  | 'DEPENDENCY_REMOVED'
+  | 'COMMIT_LINKED';
 
 export interface TaskActivityDto {
   id: string;

@@ -39,7 +39,7 @@ export default function AcceptInvitationPage() {
   const onAccepted = async (tokenRes: TokenResponse, inv: InvitationDetails) => {
     await signInWithToken(tokenRes);
     toast.success(`You’ve joined ${inv.tenantName}`, { description: `Signed in as ${inv.roleName}.` });
-    navigate('/dashboard', { replace: true });
+    navigate('/', { replace: true });
   };
 
   if (invite.isLoading) {

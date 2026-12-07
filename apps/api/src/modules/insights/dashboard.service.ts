@@ -208,7 +208,7 @@ export class DashboardService {
     }
 
     if (scope.has('employees.view')) {
-      k.totalEmployees = await tx.membership.count({ where: { tenantId, status: 'ACTIVE' } });
+      k.totalEmployees = await tx.membership.count({ where: { tenantId, status: 'ACTIVE', role: { key: { not: 'client' } } } });
     }
 
     if (finance) {
@@ -726,7 +726,7 @@ export class DashboardService {
     const has = scope.has;
     const team = has('employees.view') || has('employees.invite');
     const [members, invites, clients, projects, invoices, integrations] = await Promise.all([
-      team ? tx.membership.count({ where: { tenantId, status: 'ACTIVE' } }) : null,
+      team ? tx.membership.count({ where: { tenantId, status: 'ACTIVE', role: { key: { not: 'client' } } } }) : null,
       team ? tx.invitation.count({ where: { tenantId, status: 'PENDING' } }) : null,
       has('clients.view') ? tx.client.count({ where: { tenantId, deletedAt: null } }) : null,
       scope.projects ? tx.project.count({ where: { tenantId, deletedAt: null } }) : null,

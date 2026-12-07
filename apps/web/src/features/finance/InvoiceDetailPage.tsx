@@ -130,7 +130,7 @@ export default function InvoiceDetailPage() {
 
       {draft && (
         <Alert variant="info" className="mb-4 print:hidden">
-          This is a draft — it gets its invoice number and seller/buyer snapshot when issued. Branded PDF generation and recurring invoices are planned for Phase 3; use “Print / Save as PDF” meanwhile.
+          This is a draft — it gets its invoice number and seller/buyer snapshot when issued. Download the PDF or email it to the client once it's issued.
         </Alert>
       )}
       {inv.status === 'CANCELLED' && (

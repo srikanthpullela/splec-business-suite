@@ -127,6 +127,8 @@ export class EmployeesService {
       }
       const where: Prisma.MembershipWhereInput = {
         tenantId: auth.tenantId!,
+        // The employee directory lists staff only; client-portal users are managed under Client Portal.
+        role: { key: { not: 'client' } },
         status: q.status ?? { in: ['ACTIVE', 'SUSPENDED'] },
         ...(q.roleId ? { roleId: q.roleId } : {}),
         ...(q.departmentId ? { employee: { departmentId: q.departmentId } } : {}),
@@ -372,7 +374,7 @@ export class EmployeesService {
     return this.db.tenant(async (tx) => {
       const m = await this.load(tx, membershipId);
       if (m.status === 'ACTIVE') return this.detail(tx, m);
-      await assertSeatsAvailable(tx, auth.tenantId!);
+      if (m.role.key !== 'client') await assertSeatsAvailable(tx, auth.tenantId!);
       await tx.membership.update({ where: { id: m.id }, data: { status: 'ACTIVE' } });
       await this.audit.record(tx, {
         action: 'employee.reactivated',

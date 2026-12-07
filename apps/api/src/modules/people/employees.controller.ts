@@ -8,7 +8,7 @@ import {
   type UpdateEmployee,
 } from '@splec/shared';
 import type { z } from 'zod';
-import { RequirePermissions } from '../../core/auth/auth.decorators';
+import { RequireAnyPermission, RequirePermissions } from '../../core/auth/auth.decorators';
 import { ApiZodBody, ApiZodQuery, IdParam, ZBody, ZQuery } from '../../core/validation/zod';
 import { EmployeesService } from './employees.service';
 
@@ -25,7 +25,19 @@ export class EmployeesController {
   }
 
   @Get('options')
-  @ApiOperation({ summary: 'Active members for pickers (any member of the company)' })
+  // Staff-only: portal (client) users must never enumerate the team.
+  @RequireAnyPermission(
+    'dashboard.view',
+    'employees.view',
+    'projects.view_all',
+    'projects.view_assigned',
+    'tasks.view_all',
+    'tasks.view_assigned',
+    'leads.view',
+    'clients.view',
+    'time.track',
+  )
+  @ApiOperation({ summary: 'Active staff members for pickers (staff only — not available to client portal users)' })
   options() {
     return this.employees.options();
   }

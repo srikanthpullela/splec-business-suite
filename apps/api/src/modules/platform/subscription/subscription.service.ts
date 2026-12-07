@@ -44,7 +44,7 @@ export class SubscriptionService {
 
   static async usage(tx: Tx, tenantId: string): Promise<TenantUsage> {
     const [employees, projects, connections, endpoints] = await Promise.all([
-      tx.membership.count({ where: { tenantId, status: 'ACTIVE' } }),
+      tx.membership.count({ where: { tenantId, status: 'ACTIVE', role: { key: { not: 'client' } } } }),
       tx.project.count({ where: { tenantId, deletedAt: null, status: { not: 'CANCELLED' } } }),
       tx.integrationConnection.count({ where: { tenantId, status: { not: 'DISCONNECTED' } } }),
       tx.webhookEndpoint.count({ where: { tenantId, isActive: true } }),

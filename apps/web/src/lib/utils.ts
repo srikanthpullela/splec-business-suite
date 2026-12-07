@@ -98,7 +98,7 @@ export function pluralize(count: number, singular: string, plural = `${singular}
 }
 
 /** Only allow same-origin relative redirects (prevents open-redirects via `?next=`). */
-export function safeRedirect(next: string | null | undefined, fallback = '/dashboard'): string {
+export function safeRedirect(next: string | null | undefined, fallback = '/'): string {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return fallback;
   return next;
 }

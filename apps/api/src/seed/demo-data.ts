@@ -4,6 +4,7 @@ import { PasswordService } from '../core/auth/password.service';
 import { Db, type Tx } from '../core/db/db.service';
 import { CompaniesService } from '../modules/companies/companies.service';
 import { buyerParty, sellerParty } from '../modules/finance/finance.utils';
+import { DEMO_CLIENT_EMAIL, seedPhase3to5 } from './demo-data-phase3-5';
 
 const DEMO_COMPANY = 'Nimbus Digital (Demo)';
 const D = (v: number | string) => new Prisma.Decimal(v);
@@ -282,6 +283,8 @@ export async function seedDemoData(app: INestApplicationContext, demoPassword: s
       ['zer', 'Checkout fails for coupon codes with spaces', 'BUG', 'CODE_REVIEW', 'HIGH', 'sneha', 2, 4, 2],
       ['zer', 'Performance budget & Lighthouse CI', 'TASK', 'BACKLOG', 'MEDIUM', 'lead', null, 8, 3],
       ['zer', 'Migrate legacy customer accounts', 'TASK', 'TESTING', 'HIGH', 'arjun', 3, 20, 5],
+      ['zer', 'Wishlist API', 'STORY', 'DONE', 'MEDIUM', 'arjun', -4, 10, 3],
+      ['zer', 'Price rounding error in cart totals', 'BUG', 'DONE', 'HIGH', 'sneha', -2, 3, 2],
       ['lpa', 'Appointment booking screens', 'STORY', 'DONE', 'HIGH', 'sneha', -30, 28, 8],
       ['lpa', 'Doctor availability API', 'STORY', 'IN_PROGRESS', 'HIGH', 'arjun', -4, 24, 8],
       ['lpa', 'Push notifications', 'FEATURE', 'TODO', 'MEDIUM', 'sneha', 5, 16, 5],
@@ -299,6 +302,7 @@ export async function seedDemoData(app: INestApplicationContext, demoPassword: s
       ['web', 'Case studies section', 'TASK', 'TODO', 'LOW', 'sneha', 15, 8, 3],
     ];
     const seq = new Map<string, number>();
+    const taskByKey = new Map<string, { id: string; points: number; status: TaskStatus; completedAt: Date | null; estimate: number }>();
     const byProject = new Map<string, string[]>();
     for (const [pk, title, type, status, priority, assignee, due, est, points] of taskDefs) {
       const n = (seq.get(pk) ?? 0) + 1;
@@ -332,6 +336,7 @@ export async function seedDemoData(app: INestApplicationContext, demoPassword: s
         },
       });
       byProject.set(pk, [...(byProject.get(pk) ?? []), t.id]);
+      taskByKey.set(`${pk.toUpperCase()}-${n}`, { id: t.id, points: points ?? 0, status, completedAt: t.completedAt, estimate: est });
       await tx.taskActivity.create({ data: { tenantId, taskId: t.id, actorId: members.get('pm'), type: 'CREATED', data: { title } } });
     }
     for (const [pk, n] of seq) await tx.project.update({ where: { id: projects.get(pk)! }, data: { taskSequence: n } });
@@ -458,6 +463,18 @@ export async function seedDemoData(app: INestApplicationContext, demoPassword: s
       });
     }
 
+    await seedPhase3to5(tx, {
+      tenantId,
+      members,
+      projects,
+      clients,
+      taskByKey,
+      users,
+      demoPasswordHash: hash,
+      roles,
+      seller,
+    });
+
     await tx.notification.createMany({
       data: [
         { tenantId, recipientId: ownerMembership.id, type: 'welcome', title: 'Welcome to the Splec demo company', body: 'This company contains sample data so you can explore every module safely.', link: '/dashboard' },
@@ -474,6 +491,7 @@ function demoBanner(password: string, existed: boolean) {
     `  Demo company: "${DEMO_COMPANY}"${existed ? ' (already existed — unchanged)' : ' created'}`,
     `  Demo logins (password for all: ${password}):`,
     ...USERS.map((u) => `    • ${u.email.padEnd(32)} ${u.designation}`),
+    `    • ${DEMO_CLIENT_EMAIL.padEnd(32)} Client portal user (Zenith Retail)`,
   ].join('\n');
 }
 
