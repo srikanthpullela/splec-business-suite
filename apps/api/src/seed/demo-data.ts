@@ -3,6 +3,7 @@ import { Prisma, type TaskPriority, type TaskStatus, type TaskType } from '@pris
 import { PasswordService } from '../core/auth/password.service';
 import { Db, type Tx } from '../core/db/db.service';
 import { CompaniesService } from '../modules/companies/companies.service';
+import { buyerParty, sellerParty } from '../modules/finance/finance.utils';
 
 const DEMO_COMPANY = 'Nimbus Digital (Demo)';
 const D = (v: number | string) => new Prisma.Decimal(v);
@@ -345,7 +346,7 @@ export async function seedDemoData(app: INestApplicationContext, demoPassword: s
     await tx.taskDependency.create({ data: { tenantId, taskId: zerTasks[4], dependsOnTaskId: zerTasks[3] } });
 
     // ── Finance: invoices, payments, expenses ──
-    const seller = { legalName: 'Nimbus Digital Private Limited', gstin: '29AAHCN4321K1Z8', stateCode: '29', state: 'Karnataka', address: '4th Floor, Prestige Tech Park, Outer Ring Road, Bengaluru 560103' };
+    const seller = sellerParty(await tx.companyProfile.findUniqueOrThrow({ where: { tenantId } }));
     let invoiceSeq = 0;
     let receiptSeq = 0;
     const createInvoice = async (o: { client: string; project?: string; issued: number; dueIn: number; items: [string, number, number][]; status: 'PAID' | 'PARTIALLY_PAID' | 'ISSUED' | 'DRAFT'; paid?: [number, number][] }) => {
@@ -394,8 +395,8 @@ export async function seedDemoData(app: INestApplicationContext, demoPassword: s
           balanceDue: total.sub(paid),
           notes: exportSupply ? 'Supply meant for export under LUT without payment of IGST.' : 'Thank you for your business.',
           terms: 'Payment due within the agreed terms. Bank transfer / UPI accepted.',
-          sellerSnapshot: draft ? undefined : seller,
-          buyerSnapshot: draft ? undefined : { name: clientRow.name, gstin: clientRow.gstin, stateCode: clientRow.stateCode, state: clientRow.state, city: clientRow.city },
+          sellerSnapshot: draft ? undefined : (seller as unknown as Prisma.InputJsonObject),
+          buyerSnapshot: draft ? undefined : (buyerParty(clientRow) as unknown as Prisma.InputJsonObject),
           createdById: members.get('finance'),
           issuedAt: draft ? null : issueDate,
           items: { create: items },
