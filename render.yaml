@@ -1,16 +1,18 @@
 # Render Blueprint — one free web service (API + web app) + one free PostgreSQL database.
-# Deploy: push this repo to GitHub → Render dashboard → New → Blueprint → select the repo.
-# Free tier notes: the web service sleeps after ~15 min idle (first request takes ~30–60 s);
-# Render's free Postgres expires after 30 days — for a permanent free DB use Neon/Supabase
-# and replace DATABASE_URL / DIRECT_DATABASE_URL (see docs/12-deployment.md).
+# Deploy: Render dashboard → New → Blueprint → select this repo → enter SEED_ADMIN_PASSWORD → Apply.
+# Free tier notes (docs/12-deployment.md): the web service sleeps after 15 min without traffic
+# (waking takes about a minute); free Postgres expires after 30 days (+14-day grace) unless upgraded
+# or replaced (e.g. Neon); free web services can't send email on ports 25/465/587 (use port 2525).
 services:
   - type: web
     name: splec-business-suite
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm ci && npm run build
-    startCommand: npm run start:prod -w @splec/api
+    # NODE_ENV=production would make npm skip devDependencies (TypeScript, Vite, Nest CLI) — include them.
+    buildCommand: npm ci --include=dev && npm run build
+    # Migrate, then exec node directly so Render's stop signal reaches the app (graceful shutdown).
+    startCommand: cd apps/api && npx prisma migrate deploy && exec node dist/src/start-prod.js
     healthCheckPath: /api/v1/health
     autoDeploy: true
     envVars:
@@ -38,12 +40,11 @@ services:
         value: "true"
       - key: SEED_ADMIN_EMAIL
         value: admin@splec.dev
+      # The only value Render asks for: your platform-admin password (admin@splec.dev).
       - key: SEED_ADMIN_PASSWORD
         sync: false
-      - key: SEED_DEMO_PASSWORD
-        sync: false
-      - key: SMTP_URL
-        sync: false
+      # Optional, add later in the dashboard: SEED_DEMO_PASSWORD (default SplecDemo@2026),
+      # SMTP_URL (e.g. smtp://user:pass@smtp-relay.brevo.com:2525) to send real email.
       - key: MAIL_FROM
         value: "Splec Business Suite <no-reply@splec.dev>"
 

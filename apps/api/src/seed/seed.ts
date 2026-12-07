@@ -12,13 +12,13 @@
  *    explore every role.
  */
 import 'reflect-metadata';
-process.env.OUTBOX_POLL_MS = '0';
 
 import { NestFactory } from '@nestjs/core';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { AppModule } from '../app.module';
+import { resetEnvCache } from '../core/config/env';
 import { PasswordService } from '../core/auth/password.service';
 import { Db } from '../core/db/db.service';
 import { CompaniesService } from '../modules/companies/companies.service';
@@ -39,6 +39,21 @@ function strongPassword() {
 
 export async function runSeed() {
   loadDotEnv();
+  // The seed's own app context must not poll the outbox; restore the setting afterwards so a server
+  // running in the same process (start-prod) keeps dispatching events.
+  const previousPoll = process.env.OUTBOX_POLL_MS;
+  process.env.OUTBOX_POLL_MS = '0';
+  resetEnvCache();
+  try {
+    await seed();
+  } finally {
+    if (previousPoll === undefined) delete process.env.OUTBOX_POLL_MS;
+    else process.env.OUTBOX_POLL_MS = previousPoll;
+    resetEnvCache();
+  }
+}
+
+async function seed() {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
   const db = app.get(Db);
   const passwords = app.get(PasswordService);
@@ -76,7 +91,7 @@ export async function runSeed() {
         data: { legalName: 'Splec Developers', state: 'Karnataka', stateCode: '29', city: 'Bengaluru', invoicePrefix: 'SPL' },
       });
       await tx.user.update({ where: { id: admin!.id }, data: { lastTenantId: tenant.id } });
-    });
+    }, { timeoutMs: 120_000 });
   }
 
   // ── Demo company ───────────────────────────────────────────────

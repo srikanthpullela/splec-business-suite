@@ -17,7 +17,8 @@ function loadDotEnv(file = path.resolve(process.cwd(), '.env')) {
   }
 }
 
-async function main() {
+/** Starts the HTTP server and resolves once it is listening. */
+export async function bootstrap() {
   loadDotEnv();
   const env = loadEnv();
   // rawBody: lets webhook receivers verify provider signatures over the exact bytes received.
@@ -25,6 +26,7 @@ async function main() {
   configureApp(app);
   await app.listen(env.PORT, '0.0.0.0');
   console.log(`🚀 Splec API listening on http://localhost:${env.PORT}/api/v1  (docs: /api/docs)`);
+  return app;
 }
 
-void main();
+if (require.main === module) void bootstrap();

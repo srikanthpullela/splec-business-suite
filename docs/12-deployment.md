@@ -60,20 +60,34 @@ JWT secret (it generates a private one in `apps/api/.env`).
 
 | Option | Web service | Database | Persistence | Effort |
 |---|---|---|---|---|
-| **A. Render Blueprint** | Render free web service | Render free Postgres | DB expires after 30 days | 1 click |
+| **A. Render Blueprint** | Render free web service | Render free Postgres | DB expires after 30 days (+14-day grace) unless upgraded | ~10 min |
 | **B. Render + Neon** (recommended) | Render free web service | Neon free Postgres (0.5 GB) | Permanent | ~10 min |
 | **C. Render + Supabase** | Render free web service | Supabase free Postgres (500 MB) | Permanent (pauses after 7 days idle) | ~10 min |
 | **D. Any Docker host** | `Dockerfile` (Koyeb, Fly.io, Railway, Cloud Run…) | Any Postgres | Depends | ~15 min |
 
-Free web services sleep after ~15 minutes without traffic; the first request then takes 30–60 s.
+Render free tier facts (checked December 2026): the web service has 0.1 CPU / 512 MB RAM and **sleeps after 15 minutes
+without traffic** (Render shows a loading page and wakes it in about a minute); builds run on 2 CPU / 8 GB with 500 free
+build minutes a month; a free Postgres database holds 1 GB, has no backups and **expires after 30 days** (14-day grace to
+upgrade, then deleted); free web services **can't send email on ports 25/465/587** — use port 2525 (e.g. Brevo).
+No credit card is needed for free services.
 
 ### A. Render Blueprint (fastest)
 
-1. Push this repository to GitHub (private is fine).
-2. Render dashboard → **New → Blueprint** → pick the repo. `render.yaml` creates the web service and a Postgres database,
-   generates `JWT_ACCESS_SECRET` and `ENCRYPTION_KEY`, runs migrations and the idempotent seed on start.
-3. When prompted, set `SEED_ADMIN_PASSWORD` (your platform-admin password) and optionally `SEED_DEMO_PASSWORD`.
-4. Open `https://<service>.onrender.com` → sign in as `admin@splec.dev`, or click **Explore the demo company**.
+1. Sign in at <https://dashboard.render.com> with **GitHub**, using the account that owns this repository.
+2. **New → Blueprint** → connect GitHub → give Render access to this repository (*Only select repositories* is fine) →
+   select it. Render reads `render.yaml` and lists a web service (`splec-business-suite`) and a database (`splec-db`).
+3. Enter **`SEED_ADMIN_PASSWORD`** — your password for `admin@splec.dev` (10+ characters with upper- and lower-case
+   letters and a number). It is the only value you're asked for; secrets are generated automatically.
+4. Click **Apply**. The first build and deploy take about 5–10 minutes (`npm ci --include=dev && npm run build`, then
+   `prisma migrate deploy`; the server starts listening first and creates the demo company in the background).
+5. Open `https://splec-business-suite.onrender.com` (Render adds a suffix if the name is taken) → click
+   **Explore the demo company**, or sign in as `admin@splec.dev`. Every push to `main` redeploys automatically.
+
+Optional environment variables (service → *Environment*): `SEED_DEMO_PASSWORD` (default `SplecDemo@2026`), `SMTP_URL` (e.g.
+`smtp://USER:KEY@smtp-relay.brevo.com:2525`) and `MAIL_FROM` for real email, `DEMO_LOGIN_ENABLED=false` to hide the demo button.
+
+Before day 30 either upgrade the database (Render's smallest paid Postgres) or move to Neon (B) — free databases are deleted
+after the grace period.
 
 ### B. Render + Neon (permanent free database)
 
@@ -83,6 +97,8 @@ Free web services sleep after ~15 minutes without traffic; the first request the
    - `DATABASE_URL` = pooled URL + `&pgbouncer=true&connection_limit=5`
    - `DIRECT_DATABASE_URL` = direct URL (used by `prisma migrate deploy`)
 3. Deploy as in A.
+4. Neon's default role can bypass Row-Level Security (the API logs a warning at startup). Create the restricted role with
+   `scripts/create-app-role.sql` and use it in `DATABASE_URL` so PostgreSQL enforces tenant isolation as well as the app.
 
 ### C. Supabase
 

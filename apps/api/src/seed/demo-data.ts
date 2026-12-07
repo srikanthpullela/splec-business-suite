@@ -481,7 +481,8 @@ export async function seedDemoData(app: INestApplicationContext, demoPassword: s
         { tenantId, recipientId: ownerMembership.id, type: 'invoice.overdue', title: 'Invoice overdue — Lotus Health Clinics', body: 'The design sign-off invoice is past its due date.', link: '/finance/invoices' },
       ],
     });
-  });
+    // One large transaction — allow up to 10 minutes on very small hosts (e.g. 0.1 CPU free tiers).
+  }, { timeoutMs: 600_000 });
 
   return demoBanner(demoPassword, false);
 }

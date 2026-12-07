@@ -71,8 +71,11 @@ export class Db {
   }
 
   /** Plain transaction for global tables (users, sessions, plans…). Use `setContext` to enter a tenant. */
-  async transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(async (tx) => this.scope.run({ tx, tenantId: null, system: false }, () => fn(tx)), TX_OPTIONS);
+  async transaction<T>(fn: (tx: Tx) => Promise<T>, opts?: { timeoutMs?: number }): Promise<T> {
+    return this.prisma.$transaction(
+      async (tx) => this.scope.run({ tx, tenantId: null, system: false }, () => fn(tx)),
+      { ...TX_OPTIONS, timeout: opts?.timeoutMs ?? TX_OPTIONS.timeout },
+    );
   }
 
   /** Sets RLS context on an open transaction (e.g. right after creating a new tenant). */

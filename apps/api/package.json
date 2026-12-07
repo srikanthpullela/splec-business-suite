@@ -6,7 +6,7 @@
     "dev": "nest start --watch",
     "build": "prisma generate && nest build",
     "start": "node dist/src/main.js",
-    "start:prod": "prisma migrate deploy && node dist/src/start-prod.js",
+    "start:prod": "prisma migrate deploy && exec node dist/src/start-prod.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest --config jest.config.js",
     "test:e2e": "jest --config jest.e2e.config.js --runInBand",

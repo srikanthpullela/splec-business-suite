@@ -1,13 +1,20 @@
 /**
- * Production entrypoint: optionally runs the idempotent seed (SEED_ON_START=true), then starts the API.
- * Migrations run before this via `prisma migrate deploy` (see package.json "start:prod").
+ * Production entrypoint (Render, Docker): starts the server, then — when SEED_ON_START=true — runs the
+ * idempotent seed in the background. Listening first keeps the host's port/health checks happy even on
+ * very small instances where creating the demo company takes a while.
+ * Migrations run before this via `prisma migrate deploy` (see render.yaml / Dockerfile).
  */
+import { bootstrap } from './main';
+
 async function start() {
+  await bootstrap();
   if (process.env.SEED_ON_START === 'true') {
     const { runSeed } = await import('./seed/seed');
-    await runSeed().catch((err) => console.error('Seed failed (continuing):', err));
+    runSeed().catch((err) => console.error('Seed failed (the server keeps running):', err));
   }
-  await import('./main');
 }
 
-void start();
+start().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -28,4 +28,4 @@ USER node
 WORKDIR /app/apps/api
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/src/start-prod.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && exec node dist/src/start-prod.js"]
