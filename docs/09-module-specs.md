@@ -5,7 +5,7 @@ Every module uses the same template:
 > **Status** · **Purpose** · **Frontend screens** · **Backend services** · **Database tables** ·
 > **API endpoints** · **Permissions** · **Dependencies** · **External integrations** · **Tests**
 
-Status values: **MVP** (implemented now), **MVP (partial)**, **Planned (Pn)**. Endpoint paths are
+Status values: **MVP** (implemented now), **MVP (partial)**, **Beta** (implemented with documented limits), **Planned (Pn)**. Endpoint paths are
 relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 
 ## Module map
@@ -20,16 +20,16 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 | 6 | CRM / Leads | MVP |
 | 7 | Clients | MVP |
 | 8 | Projects | MVP |
-| 9 | Tasks / Tickets / Agile | MVP (partial) — sprints, tickets P4/P5 |
-| 10 | Time Tracking | Planned (P4) |
-| 11 | Quotations & Proposals | Planned (P3) |
-| 12 | Invoices | MVP (partial) — PDF/email P3 |
-| 13 | Payments & Gateways | MVP (manual) — gateways P3 |
-| 14 | Finance & Expenses | MVP (partial) — reports P3 |
-| 15 | Documents | Planned (P5) |
-| 16 | Software Dev Integrations | Planned (P4) |
-| 17 | Integrations Marketplace | MVP (partial) — webhooks only |
-| 18 | Client Portal | Planned (P5) |
+| 9 | Tasks / Tickets / Agile | MVP — incl. sprints & releases; configurable workflows P4 remainder |
+| 10 | Time Tracking | MVP |
+| 11 | Quotations & Proposals | MVP |
+| 12 | Invoices | MVP — credit notes/recurring planned |
+| 13 | Payments & Gateways | MVP (manual) + Razorpay **Beta** |
+| 14 | Finance & Expenses | MVP |
+| 15 | Documents | Planned (P5 remainder) |
+| 16 | Software Dev Integrations | **Beta** (GitHub, Jira) |
+| 17 | Integrations Marketplace | MVP + Beta connectors — OAuth/sync engine P6 |
+| 18 | Client Portal | MVP |
 | 19 | Reports & Analytics | Planned (P7) |
 | 20 | AI Assistant | Planned (P7) |
 | 21 | Notifications & Automation | MVP (in-app) — automation P7 |
@@ -178,129 +178,201 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 
 ## 9. Tasks / Tickets / Agile
 
-- **Status:** MVP for tasks (board, list, types incl. bugs, priorities, comments, activity, keys).
-  Backlog view: P2 remainder. Sprints, dependencies UI, configurable workflows: Planned (P4).
-  Client tickets: Planned (P5).
-- **Purpose:** Jira-style work tracking with human-readable keys (`<PROJECT CODE>-<number>`).
-- **Frontend screens:** Task board (7 status columns), Task list, Task drawer, My tasks
-  (dashboard widget); Planned: Backlog, Sprint board, Burndown.
-- **Backend services:** `TasksService` (number allocation via `UPDATE projects SET task_sequence =
-  task_sequence + 1 … RETURNING` in the same tx; `completed_at` on DONE; activity entries on each
-  change), `TaskCommentsService`, `TaskActivityService`; Planned `SprintsService`, `WorkflowService`.
-- **Database tables:** `tasks`, `task_comments`, `task_activities`, `task_dependencies`, `sprints`.
-- **API endpoints:** `/tasks[/:id]`, `/tasks/:id/move|comments|activity`.
-- **Permissions:** `tasks.view_all|view_assigned|create|update|delete|comment`.
-- **Dependencies:** Projects (visibility), Employees (assignees), Notifications, Events.
-- **External integrations:** Planned: GitHub/GitLab (commit/PR links), Jira sync, Sentry → bug.
-- **Tests:** unit — key formatting/parsing; e2e — concurrent creates produce unique numbers; move
-  reorders; `tasks.view_assigned` limits; cross-project milestone rejected; comment visibility.
+- **Status:** MVP — tasks (board, list, types incl. bugs, priorities, comments incl. edit/delete,
+  activity, dependencies, keys), backlog, tickets (`SUPPORT` tasks, incl. those raised from the
+  client portal), **sprints** and **releases**. Configurable workflows: Planned (P4 remainder).
+- **Purpose:** Jira-style work tracking with human-readable keys (`<PROJECT CODE>-<number>`) and
+  Scrum planning.
+- **Frontend screens:** Task board (7 status columns), Task list, Task drawer (incl. *Client
+  visible* toggle and Development panel), Backlog, Tickets, Sprints list, Sprint detail (scope,
+  board, burndown/burnup, completion dialog with carry-over), Releases list, Release detail
+  (scope, progress, changelog, *Release* action), project velocity chart.
+- **Backend services:** `TasksService` (number allocation from `projects.task_sequence`;
+  `completed_at` on DONE; activity entries), comments/activity services; `SprintsService`
+  (scope from backlog, one active sprint per project, start snapshots `committed_points`, complete
+  moves open tasks to the backlog or the next sprint, burndown/burnup series, velocity);
+  `ReleasesService` (scope, candidates, progress, generated changelog grouped by task type,
+  release action — only when every task is done unless forced, then the version is locked). Reads follow project/task visibility; writes need `sprints.manage` /
+  `releases.manage` on a visible project.
+- **Database tables:** `tasks` (+ `sprint_id`, `release_id`, `client_visible`), `task_comments`,
+  `task_activities`, `task_dependencies`, `sprints` (+ `started_at`, `completed_at`,
+  `committed_points`), `releases`.
+- **API endpoints:** `/tasks[/:id]`, `/tasks/board`, `/tasks/:id/move|comments|activity|dependencies`,
+  `/comments/:id`, `/sprints[/:id]`, `/sprints/backlog`, `/sprints/:id/tasks|start|complete|burndown`,
+  `/projects/:id/velocity`, `/releases[/:id]`, `/releases/:id/candidates|tasks|release`.
+- **Permissions:** `tasks.view_all|view_assigned|create|update|delete|comment`, `sprints.manage`,
+  `releases.manage`.
+- **Events:** `task.*`, `sprint.started`, `sprint.completed`, `release.released`.
+- **Dependencies:** Projects (visibility), Employees (assignees), Notifications, Events, Client Portal
+  (client-visible tasks), Software Dev Integrations (links).
+- **External integrations:** GitHub (Beta) commit/PR/CI links, Jira (Beta) import; Planned:
+  GitLab/Bitbucket, Sentry → bug.
+- **Tests:** unit — `task-keys.spec`, `agile-math.spec` (burndown/velocity), `changelog.spec`; e2e —
+  `delivery.e2e-spec` (numbers, moves, visibility, dependencies) and `agile.e2e-spec` (sprint
+  lifecycle & carry-over, burndown, velocity, releases, permissions).
 
 ## 10. Time Tracking
 
-- **Status:** Planned (P4)
+- **Status:** MVP
 - **Purpose:** Capture effort for costing, billing (T&M) and capacity planning.
-- **Frontend screens:** Timer widget (topbar), My timesheet (week grid), Timesheet approvals,
-  Project time report.
-- **Backend services:** `TimeEntriesService` (one running timer per user, overlap checks),
-  `TimesheetsService` (submit/approve/lock), rollups to `tasks.actual_hours`.
-- **Database tables:** `time_entries`, `timesheets`; reads `employee_profiles` rates.
-- **API endpoints:** `/time-entries[/:id]`, `/time-entries/timer/start|stop`, `/timesheets[/:id]/submit|approve|reject`.
-- **Permissions:** new keys `time.track`, `time.approve`, `time.view_all` (added to catalog in P4).
-- **Dependencies:** Tasks, Projects, Employees; Invoices (bill T&M time).
+- **Frontend screens:** Timer widget (topbar), Time Tracking page with tabs: entries, weekly
+  timesheet grid (submit), approvals, reports.
+- **Backend services:** `TimeEntriesService` (manual entries, one running timer per user, billable
+  flag, edits locked once the week is submitted/approved, task `actual_hours` recomputed from
+  entries), `TimesheetsService` (week grid in company timezone, submit / approve / reject with
+  reason / reopen, approver notifications), `TimeReportsService` (totals by project / member /
+  task / client; billable vs non-billable; amounts and costs only when the caller may see rates;
+  utilization shown as an indicator against weekly capacity, not a performance score);
+  `time-access` rules (see [05-roles-permissions.md](05-roles-permissions.md#time-tracking-rules)).
+- **Database tables:** `time_entries`, `timesheets`; reads `employee_profiles` (rates, capacity).
+- **API endpoints:** `/time/entries[/:id]`, `/time/timer`, `/time/timer/start|stop`,
+  `/time/timesheets/:weekStart`, `/time/timesheets/:weekStart/submit`, `/time/approvals`,
+  `/time/timesheets/:id/approve|reject|reopen`, `/time/reports`.
+- **Permissions:** `time.track`, `time.view_all`, `time.approve`.
+- **Events:** `timesheet.submitted`, `timesheet.approved`, `timesheet.rejected`.
+- **Dependencies:** Tasks, Projects, Employees; Invoices (T&M billing input).
 - **External integrations:** Planned: calendar import.
-- **Tests:** overlap rules, approval locks edits, cost/billable rollups.
+- **Rules worth knowing:** one running timer per user (starting another switches); forgotten
+  timers are capped at 16 h with a warning; max 24 h logged per day; a submitted week is locked
+  (members may withdraw a submitted week; approvers may reopen an approved one); no self-approval.
+- **Tests:** unit — `time.utils.spec` (week boundaries, durations); e2e — `time.e2e-spec` (timer
+  switching & caps, manual entry validation, task actual hours sync, week grid in company timezone,
+  approval scope & self-approval ban, reject/resubmit/reopen, reports with/without rate access,
+  own-vs-all visibility, tenant isolation).
 
 ## 11. Quotations & Proposals
 
-- **Status:** Planned (P3)
-- **Purpose:** Send priced proposals from a lead/client and convert accepted ones to projects/invoices.
-- **Frontend screens:** Quotations list, Quotation editor (same line-item/GST engine as invoices),
-  Proposal preview, public accept link.
-- **Backend services:** `QuotationsService` (numbering via `company_profiles.quote_prefix`,
-  validity, accept/reject, convert → invoice and optionally project + milestones).
-- **Database tables:** `quotations`, `quotation_items`.
-- **API endpoints:** `/quotations[/:id]`, `/quotations/:id/send|accept|reject|convert`.
-- **Permissions:** `invoices.create|update|issue` (or dedicated `quotations.*` keys added in P3).
-- **Dependencies:** CRM, Clients, Invoices (tax engine), Documents (PDF).
+- **Status:** MVP
+- **Purpose:** Send priced, GST-ready proposals and convert accepted ones into invoices/projects
+  without re-entering anything.
+- **Frontend screens:** Proposals (CRM) / Quotations (Finance) list with stats, Quotation editor
+  (same line-item/GST engine as invoices; payment terms, delivery timeline, introduction),
+  Quotation detail (send, copy/revoke link, record decision, revise, convert, PDF), public
+  quotation page `/q/:token` (view, PDF, accept/decline), portal quotation pages.
+- **Backend services:** `QuotationsService` — numbering `{quote_prefix}/{FY}/{seq}` (e.g.
+  `QT/2026-27/0001`) from `company_profiles.quote_next_number`; validity and automatic `EXPIRED`;
+  versions via **revise** (`previous_version_id`; earlier links revoked); send (email with PDF +
+  link); decisions via public link, client portal or staff (`mark`); convert → draft invoice
+  (once, `converted_invoice_id` unique) and/or project. `QuoteShareLinks` — 256-bit tokens derived
+  as HMAC(server key, link id) so the same link can be shown again, but only SHA-256(token) is
+  stored; revocable, expiring, view counts. `PdfService` (pdfmake) for PDFs.
+- **Database tables:** `quotations`, `quotation_items`, `share_links`; `company_profiles.quote_*`.
+- **API endpoints:** `/quotations[/:id]`, `/quotations/stats|next-number`,
+  `/quotations/:id/pdf|send|share-link|mark|revise|convert-to-invoice|convert-to-project`,
+  `/public/quotes/:token[/pdf|/respond]`, `/portal/quotations[/:id][/pdf|/respond]`.
+- **Permissions:** `quotations.view|create|update|delete|send` (+ `invoices.create` /
+  `projects.create` for conversion); public endpoints use the share token; portal uses
+  `portal.access`.
+- **Events:** `quotation.created|sent|accepted|rejected|converted`.
+- **Dependencies:** CRM, Clients, Invoices (tax engine), Projects, Mail, Client Portal.
 - **External integrations:** e-signature (Planned, later).
-- **Tests:** totals parity with invoices; conversion copies lines exactly once.
+- **Tests:** unit — `quotes.utils.spec`, `pdf-document.spec`, `amount-in-words.spec`; e2e —
+  `quotes.e2e-spec` (numbering, totals parity with invoices, send/link lifecycle, revoke/expiry,
+  public & portal responses, revise, convert exactly once, cross-tenant isolation).
 
 ## 12. Invoices
 
-- **Status:** MVP (GST drafts, issue, cancel, numbering). PDF, email, credit notes, recurring:
-  Planned (P3).
+- **Status:** MVP (GST drafts, issue, cancel, fiscal-year numbering, PDF, email with PDF, overdue
+  sweep). Credit notes, recurring invoices, e-invoicing: Planned (P3 remainder).
 - **Purpose:** GST-compliant invoicing (see [ADR 0008](adr/0008-money-and-gst.md)).
-- **Frontend screens:** Invoices list with summary strip, Invoice editor/viewer, Record payment dialog.
-- **Backend services:** `InvoicesService` (draft CRUD; server-side totals using decimal math;
-  issue → `SELECT … FOR UPDATE` on `company_profiles` to allocate `{invoice_prefix}-{invoice_next_number}`
-  and increment; seller/buyer snapshots; cancel rules), `GstCalculator` (pure), overdue job
-  (marks `OVERDUE`, emits `invoice.overdue`).
+- **Frontend screens:** Invoices list with summary strip, Invoice editor/viewer (Download PDF,
+  Email, Create pay link), Record payment dialog.
+- **Backend services:** `InvoicesService` (draft CRUD with `DRAFT-…` provisional numbers;
+  server-side decimal totals; issue increments `company_profiles.invoice_next_number` atomically
+  and formats `{invoice_prefix}/{FY}/{seq}` e.g. `INV/2026-27/0001`; seller/buyer snapshots;
+  cancel emits `invoice.cancelled`), GST calculator (pure), overdue sweep (`invoice.overdue`),
+  `InvoiceDocumentsService` (PDF + email).
 - **Database tables:** `invoices`, `invoice_items`, `company_profiles` (numbering); Planned
   `credit_notes`, `recurring_invoice_schedules`.
-- **API endpoints:** `/invoices[/:id]`, `/invoices/:id/issue|cancel`.
+- **API endpoints:** `/invoices[/:id]`, `/invoices/stats|next-number`,
+  `/invoices/:id/issue|cancel|pdf|email|pay-link`, `DELETE /invoices/:id/pay-links`.
 - **Permissions:** `invoices.view|create|update|delete|issue|export`.
-- **Dependencies:** Clients, Projects, Company, Payments.
-- **External integrations:** Planned: Zoho Books / Tally export, e-invoicing (IRN) evaluation.
-- **Tests:** unit — GST calculator tables (intra/inter/export/no-tax, discounts, rounding to paisa,
-  mixed rates); e2e — numbering gapless and unique under concurrency; issued invoices immutable;
-  cross-tenant client rejected.
+- **Dependencies:** Clients, Projects, Company, Payments, Quotations (conversion), Mail.
+- **External integrations:** Razorpay pay links (Beta); Planned: Zoho Books / Tally export,
+  e-invoicing (IRN).
+- **Tests:** unit — GST calculator tables, PDF document; e2e — `finance.e2e-spec` (numbering unique
+  under concurrency, immutability after issue, cross-tenant client rejected, PDF/email).
 
 ## 13. Payments & Gateways
 
-- **Status:** MVP for manual payment recording. Gateways (Razorpay → Cashfree → Stripe): Planned (P3).
-- **Purpose:** Record money received against invoices; later collect online.
-- **Frontend screens:** Payments list, Record payment dialog; Planned: gateway settings, "Pay now"
-  link for clients, receipts.
-- **Backend services:** `PaymentsService` (amount ≤ balance; updates invoice `amount_paid`,
-  `balance_due`, status in same tx; emits `payment.received`); Planned `GatewayService` per
-  connector.
-- **Database tables:** `payments`; Planned `payment_gateway_accounts`, `payment_orders`.
-- **API endpoints:** `GET/POST /payments`; Planned refunds, gateway webhooks, payment links.
-- **Permissions:** `payments.view|record|refund`.
-- **Dependencies:** Invoices, Integrations framework, Notifications.
-- **External integrations (Planned flow):**
+- **Status:** MVP for manual payments and refund recording. **Razorpay: Beta.** Cashfree/Stripe,
+  gateway refunds via API: Planned.
+- **Purpose:** Record money received against invoices and collect it online.
+- **Frontend screens:** Payments list, Record payment / Record refund dialogs, Razorpay setup in
+  Connected Apps (mode, masked key id, webhook URL to paste into Razorpay, last webhook, order
+  list with *Refresh*), public pay page `/pay/:token` (Razorpay hosted Checkout), portal "Pay now".
+- **Backend services:** `PaymentsService` (manual payments update `amount_paid`/`balance_due`/status
+  in the same tx; refunds recorded as `REFUNDED`; `recordGatewayPayment` — idempotent on
+  `(tenant_id, gateway, gateway_payment_id)` under an invoice row lock; money actually received is
+  never rejected: overpayments and payments on cancelled/draft invoices are recorded, flagged in
+  notes + audit for review, and the balance never goes negative), `RazorpayConnector` (validates
+  keys against Razorpay, stores them encrypted), `PayLinksService` (random 256-bit tokens, SHA-256
+  stored, revocable, expiring), `RazorpayPaymentsService` (order creation/reuse, Checkout
+  signature verification + server-side fetch before recording, reconciliation refresh),
+  `RazorpayWebhooksService` (HMAC verification of `X-Razorpay-Signature` over the raw body,
+  de-duplication in `inbound_webhook_events`, rate-limited rejects).
+- **Database tables:** `payments`, `payment_orders`, `share_links` (pay links),
+  `inbound_webhook_events`, `integration_connections` (encrypted keys).
+- **API endpoints:** `GET/POST /payments`, `POST /payments/:id/refund`, `/gateways/razorpay`,
+  `/gateways/razorpay/orders[/:id/refresh]`, `/invoices/:id/pay-link`, `/public/pay/:token[/order|/verify]`,
+  `/webhooks/razorpay/:connectionId`, `/portal/invoices/:id/pay-link`.
+- **Permissions:** `payments.view|record|refund`; pay links `invoices.view` + (`payments.record` |
+  `invoices.issue`); gateway status `integrations.view`; connect `integrations.manage`.
+- **Events:** `payment.received`, `payment.failed`, `payment.refunded`.
+- **Dependencies:** Invoices, Integrations framework, Notifications, Client Portal.
+- **Flow (implemented, Beta):**
   ```mermaid
   sequenceDiagram
     participant C as Client (payer)
     participant S as Splec API
-    participant G as Gateway (Razorpay)
-    S->>G: create order (amount = balance_due, receipt = invoice number, notes = tenant/invoice ids)
-    G-->>S: order_id (stored in payment_orders)
-    C->>G: checkout (UPI / card / net banking) — card data never touches Splec
-    G->>S: POST /payments/webhooks/razorpay/:connectionToken (signed)
-    S->>S: verify HMAC with tenant's webhook secret, reject stale/invalid
-    S->>S: tenant tx: upsert payment UNIQUE(tenant_id, gateway, gateway_payment_id) — duplicates ignored
-    S->>S: update invoice amount_paid / balance_due / status, receipt number
-    S->>S: outbox payment.received → notify finance + email receipt
+    participant G as Razorpay
+    C->>S: GET /public/pay/:token (invoice summary)
+    C->>S: POST /public/pay/:token/order
+    S->>G: create order (balance due in paise, notes = tenant and invoice ids)
+    G-->>S: order_id (stored in payment_orders, reused for a short time)
+    C->>G: hosted Checkout (UPI / card / net banking) — card data never touches Splec
+    C->>S: POST /public/pay/:token/verify (order id, payment id, signature)
+    S->>S: verify Checkout signature, fetch payment from Razorpay, record once
+    G->>S: POST /webhooks/razorpay/:connectionId (X-Razorpay-Signature)
+    S->>S: verify HMAC over raw body, dedupe event id, record once (unique gateway payment id)
+    S->>S: update invoice balance and status, receipt number, payment.received
     S-->>G: 200
   ```
-  Per-tenant gateway credentials (encrypted); never store card data (PCI scope stays with gateway).
-- **Tests:** overpayment rejected; webhook replay produces one payment; invalid signature → 401;
-  partial payments transition statuses correctly.
+  Staff can also *Refresh* an order (reconciliation) — all three paths converge on the same
+  idempotent recording. Per-company keys (encrypted, never returned); no card data stored.
+- **Operational details:** orders for the same amount are reused for 15 minutes; only the newest 5
+  pay links per invoice stay active; reconnecting replaces keys in place (same webhook URL); if
+  Razorpay rejects the stored keys the connection is flagged; after disconnect, pay pages fall back
+  to offline payment instructions.
+- **Tests:** unit — `razorpay.utils.spec` (signatures, mode detection); e2e — `gateways.e2e-spec`
+  (keys encrypted and never returned, exact-paise orders, tampered signatures rejected, concurrent
+  verify + webhook record exactly one payment, duplicate event ids ignored, overpayment/cancelled
+  flags, `payment.failed` never records money, reconciliation refresh, revoked/expired links,
+  permissions, tenant isolation).
 
 ## 14. Finance & Expenses
 
-- **Status:** MVP (expenses with approval; finance KPIs on dashboard). Financial reports & ageing:
-  Planned (P3).
+- **Status:** MVP (expenses with approve / reject with reason / mark paid; finance KPIs; financial
+  reports & receivables ageing as management figures). Formal P&L / GST returns: Planned.
 - **Purpose:** Track spend and give an honest operating picture.
-- **Frontend screens:** Expenses list & sheet, approvals; Planned: Financial Reports (monthly
-  invoiced/collected/expenses, by project/client, receivables ageing).
-- **Backend services:** `ExpensesService` (status transitions SUBMITTED→APPROVED/REJECTED→PAID;
-  creator cannot approve own expense), `FinanceReportsService` (Planned).
-- **Database tables:** `expenses`; reads `invoices`, `payments`.
-- **API endpoints:** `/expenses[/:id]`, `/expenses/:id/approve|reject`.
+- **Frontend screens:** Expenses list & sheet, approvals, Financial Reports.
+- **Backend services:** `ExpensesService` (SUBMITTED→APPROVED/REJECTED→PAID; `rejection_reason`;
+  emits `expense.approved` / `expense.rejected`), finance summary/reports.
+- **Database tables:** `expenses` (+ `rejection_reason`); reads `invoices`, `payments`.
+- **API endpoints:** `/expenses[/:id]`, `/expenses/summary`, `/expenses/:id/approve|reject|mark-paid`,
+  `/finance/summary`.
 - **Permissions:** `expenses.view|create|update|delete|approve`, `finance.reports`.
-- **Dependencies:** Projects (cost allocation), Dashboard.
+- **Dependencies:** Projects (cost allocation), Dashboard, Time Tracking (costs).
 - **External integrations:** Planned: accounting export, receipt OCR (later).
 - **Reporting rules:** *Invoiced revenue* (issued invoices by issue date), *Collected* (successful
   payments by received date) and *Expenses* (approved/paid by expense date) are always shown
   separately with their period; derived "profit" figures are labelled **estimates — not audited
   accounting figures**.
-- **Tests:** approval permissions; self-approval blocked; report totals reconcile.
+- **Tests:** `finance.e2e-spec` — approval permissions, rejection reason, report totals reconcile.
 
 ## 15. Documents
 
-- **Status:** Planned (P5)
+- **Status:** Planned (P5 remainder)
 - **Purpose:** Files for projects/clients with versions and client sharing.
 - **Frontend screens:** Documents browser (folders), upload, version history, share with client.
 - **Backend services:** `DocumentsService` (signed upload/download URLs, tenant-prefixed keys,
@@ -308,64 +380,109 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
   R2 / Supabase Storage).
 - **Database tables:** `folders`, `documents`, `document_versions`.
 - **API endpoints:** `/documents[/:id]`, `/documents/upload-url`, `/documents/:id/download-url`, `/folders[/:id]`.
-- **Permissions:** new `documents.view|manage` keys (P5).
+- **Permissions:** new `documents.view|manage` keys.
 - **Dependencies:** Projects, Clients, Client Portal, Subscription (storage limit).
 - **External integrations:** Google Drive, OneDrive, Dropbox pickers (P6).
 - **Tests:** cross-tenant key access impossible; expired URLs rejected; storage quota enforced.
 
 ## 16. Software Dev Integrations
 
-- **Status:** Planned (P4)
+- **Status:** **Beta** — GitHub and Jira Cloud connectors. Planned: GitHub App / OAuth, Jira
+  OAuth 2.0 (3LO), two-way Jira sync, GitLab/Bitbucket, deployment tracking.
 - **Purpose:** Connect engineering tools so tasks reflect code reality.
-- **Frontend screens:** Task drawer "Development" panel (branches, commits, PRs, deployments),
-  project Releases & Deployments tabs, connector settings.
-- **Backend services:** `GitHubConnector` (GitHub App: installation per tenant, repository
-  selection, webhooks `push`, `pull_request`, `release`, `deployment_status`; links by task key regex
-  `\b[A-Z][A-Z0-9]{1,9}-\d+\b` in branch names, commit messages, PR titles), `JiraConnector`
-  (see [10-integrations-framework.md](10-integrations-framework.md)), `ReleasesService`,
-  `DeploymentsService`.
-- **Database tables:** `releases`, `deployments`, `integration_entity_links`, `integration_connections`.
-- **API endpoints:** `/projects/:id/releases`, `/projects/:id/deployments`, `/tasks/:id/dev-links`, connector endpoints.
-- **Permissions:** `integrations.manage` (connect), `tasks.view_*` (view links), `projects.update` (releases).
-- **Dependencies:** Integrations framework, Tasks, Projects.
-- **External integrations:** GitHub, GitLab, Bitbucket, Jira, Sentry.
-- **Tests:** webhook signature verification fixtures; key extraction unit tests; idempotent link creation.
+- **Frontend screens:** Connected Apps setup for GitHub/Jira, project *Repositories* & CI runs,
+  task Development panel (commits, PRs, Jira issue link), Jira import wizard (pick projects) and
+  import history / re-sync.
+- **Backend services:**
+  - `GithubConnector` — one connection per company using a **fine-grained personal access token**
+    (validated against `GET /user`, stored encrypted). `DevLinksService` links repositories to
+    projects (`repository_links`) and creates a repo webhook with a per-link secret
+    (encrypted); if GitHub refuses the hook, manual setup is offered (secret shown once).
+  - `GithubWebhooksService` — verifies `X-Hub-Signature-256` over the raw body, de-duplicates by
+    `X-GitHub-Delivery`, links commits and pull requests to tasks by key (regex on branch names,
+    commit messages, PR titles/bodies, resolved within the tenant by project code + number), and
+    records workflow runs as the project's CI status. Every write is an idempotent upsert on
+    `external_links`. **Splec never triggers deployments.**
+  - `JiraConnector` — Jira Cloud site URL + account email + **API token** (passwords never
+    accepted; validated against `/rest/api/3/myself`; encrypted). `JiraService` imports selected
+    projects and issues (type/status/priority/due date mapping, epics/parents within the project,
+    assignee by matching email), tracks each issue in `external_links` (jira · issue → task) so
+    re-imports and syncs update instead of duplicating, and runs incremental syncs from a
+    watermark with a small overlap. Jira is the source of truth for mapped fields.
+  - Shared `http.ts` client — timeouts, 429 retries honouring `Retry-After`, safe error mapping
+    (never returns 401, which would sign the user out of Splec).
+- **Database tables:** `integration_connections`, `repository_links`, `external_links`,
+  `inbound_webhook_events`; Planned `deployments`.
+- **API endpoints:** `/integrations/:provider/connect`, `/integrations/connections/:id`,
+  `/integrations/github/status|repos|links|events`, `/webhooks/github/:repositoryLinkId`,
+  `/projects/:id/repositories[/:linkId]`, `/projects/:id/ci-runs`, `/tasks/:id/external-links`,
+  `/integrations/jira/status|projects|imports|import|sync`.
+- **Permissions:** `integrations.manage` (connect, link repos, import/sync), `integrations.view`
+  (status), project/task view keys (links, CI runs).
+- **Dependencies:** Integrations framework, Tasks, Projects, Releases.
+- **External integrations:** GitHub, Jira Cloud (Beta); Planned GitLab, Bitbucket, Sentry.
+- **Tests:** unit — `github-signature.spec`, `task-keys.spec`, `jira-mapping.spec`, `http.spec`;
+  e2e — `connectors.e2e-spec` (token never stored/returned in clear, signed webhook creation and
+  manual fallback, idempotent commit/PR linking, bad signatures 401, workflow runs ordering, Jira
+  API-token-only connect, paged 429-tolerant import, re-import without duplicates, incremental &
+  resumable sync, error recording, employee permissions, disconnect wipes credentials but keeps
+  history).
 
 ## 17. Integrations Marketplace
 
-- **Status:** MVP (catalog, connections list, outgoing webhooks). OAuth framework, connectors:
-  Planned (P6).
+- **Status:** MVP (catalog, connections, outgoing webhooks incl. secret rotation) with **Beta**
+  connectors GitHub, Jira, Razorpay. OAuth framework and generic sync engine: Planned (P6).
 - **Purpose:** Let companies use native modules or connect existing tools.
-- **Frontend screens:** Marketplace, Connected Apps, Webhooks (endpoints + deliveries), Planned:
-  API Management, connector setup wizards.
-- **Backend services:** `IntegrationsCatalogService` (`INTEGRATION_PROVIDERS`), `ConnectorRegistry`,
-  `CredentialVault` (AES-256-GCM), `WebhookEndpointsService`, `WebhookDispatcher` (consumer of
-  outbox; HMAC signing; retries; delivery log; SSRF guard).
-- **Database tables:** `integration_connections`, `webhook_endpoints`, `webhook_deliveries`;
-  Planned `integration_entity_links`, `integration_sync_runs`, `api_keys`.
-- **API endpoints:** `/integrations/catalog`, `/integrations/connections`, `/webhooks[/:id]`, `/webhooks/:id/test|deliveries`.
+- **Frontend screens:** Marketplace (Available / Beta / Soon badges), Connected Apps (per-connector
+  setup & status), Webhooks (endpoints + deliveries); Planned: API Management.
+- **Backend services:** `IntegrationsService` (catalog + connections; connect/disconnect via the
+  registry), `ConnectorRegistry` (connectors register in their module's `onModuleInit`; providers
+  marked `coming_soon` cannot register), `CryptoService` (AES-256-GCM), webhook endpoints &
+  dispatcher (outbox consumer; HMAC signing; retries; delivery log; SSRF guard).
+- **Database tables:** `integration_connections`, `webhook_endpoints`, `webhook_deliveries`,
+  `external_links`, `repository_links`, `inbound_webhook_events`; Planned `integration_sync_runs`,
+  `api_keys`.
+- **API endpoints:** `/integrations/catalog`, `/integrations/connections[/:id]`,
+  `/integrations/:provider/connect`, `/webhooks[/:id]`, `/webhooks/:id/test|deliveries|rotate-secret`.
 - **Permissions:** `integrations.view|manage`, `webhooks.manage`.
 - **Dependencies:** Events (outbox), Subscription (integrations limit).
-- **External integrations:** customer webhook receivers (MVP); catalog providers (Planned).
+- **External integrations:** customer webhook receivers; GitHub, Jira, Razorpay (Beta).
 - **Tests:** signature format matches docs example; retry/backoff; unique delivery per endpoint+event;
-  secrets never returned after creation; private-network URLs rejected.
+  secrets never returned; private-network URLs rejected; registry refuses `coming_soon` providers.
 
 ## 18. Client Portal
 
-- **Status:** Planned (P5)
-- **Purpose:** Give clients a secure window into their projects, approvals, invoices and support.
-- **Frontend screens:** Portal login, Projects overview & progress, Milestone approvals, Invoices
-  (view/pay), Tickets, Shared documents.
-- **Backend services:** `PortalAuthService` (client users via `client_portal_users`, invite from
-  client contacts), `PortalService` (client-scoped queries on top of tenant RLS).
-- **Database tables:** `client_portal_users`; reads projects (`client_portal_visible`), milestones,
-  tasks (SUPPORT tickets), non-internal comments, invoices, documents.
-- **API endpoints:** `/portal/*`.
-- **Permissions:** `portal.access` (Client role).
-- **Dependencies:** Clients, Projects, Tasks, Invoices, Payments, Documents, Notifications.
-- **External integrations:** payment gateways (pay invoice).
-- **Tests:** client sees only own client's data; internal comments never exposed; portal tokens
-  can't call internal endpoints.
+- **Status:** MVP. Planned (P5 remainder): documents in the portal, client feedback/CSAT, email
+  notifications for portal events.
+- **Purpose:** Give clients a secure window into their projects, quotations, invoices and support.
+- **Frontend screens:** Portal (`/portal/*`, own layout): Home/activity, Projects & project detail
+  (progress, milestones, client-visible tasks), Task detail with conversation, Quotes (accept /
+  decline), Invoices (PDF, *Pay now*), Payments, Support (raise & track requests), Account.
+  Staff: client page *Portal users* panel, *Settings → Client Portal* (clients, project & task
+  visibility), portal conversation in the task drawer. Staff opening `/portal` see a "this is the
+  client view" notice.
+- **Backend services:** `PortalAdminService` (invite client users — `invitations.client_id`;
+  accepting creates a `client`-role membership + `client_portal_access`; revoke suspends the
+  membership; resend/revoke invitations; set `client_portal_visible` / `client_visible`; staff
+  replies), `PortalService` (every query scoped to tenant **and** the caller's client resolved
+  from `client_portal_access`; out-of-scope → 404; allow-listed DTOs), `PortalEventsService`
+  (client-safe notifications; guard removes staff notifications addressed to client users),
+  support requests → `SUPPORT` tasks.
+- **Database tables:** `client_portal_access`, `invitations.client_id`; reads `projects`
+  (`client_portal_visible`), `milestones`, `tasks` (`client_visible`), `task_comments`
+  (`is_internal = false`), `invoices`, `payments`, `quotations`.
+- **API endpoints:** `/portal/*` (client), `/clients/:clientId/portal-users|portal-invitations`,
+  `/portal-admin/*` (staff).
+- **Permissions:** `portal.access` (Client role), `portal.manage` (staff), plus `projects.update` /
+  `tasks.update` / `tasks.comment` for visibility toggles and replies.
+- **Events:** `portal.support_requested`, `portal.comment_added`, `member.invited` (with `clientId`).
+- **Seats:** client users don't consume paid seats and are excluded from the employee directory and
+  staff pickers.
+- **Dependencies:** Clients, Projects, Tasks, Invoices, Payments, Quotations, Notifications.
+- **External integrations:** Razorpay pay links (Beta).
+- **Tests:** unit — `portal.scope.spec`; e2e — `portal.e2e-spec` (client A never sees client B or
+  other tenants, hidden projects/tasks and internal comments are 404/absent, portal users can't call
+  internal endpoints, notifications guard, seats) and `route-permissions.e2e-spec`.
 
 ## 19. Reports & Analytics
 

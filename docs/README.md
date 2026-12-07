@@ -8,7 +8,9 @@ worldwide.
 
 > **Status legend used throughout these docs**
 >
-> - **MVP** — implemented in the current build (Phase 1 + core of Phase 2 + thin slice of Phase 3).
+> - **MVP** — implemented in the current build (Phases 1–5, with remainders listed in the roadmap).
+> - **Beta** — implemented and tested but with documented limits (GitHub, Jira Cloud and Razorpay
+>   connectors use token / API-key auth; OAuth is planned).
 > - **Planned (Pn)** — designed but **not implemented**; `Pn` is the roadmap phase.
 >
 > If a document describes something as Planned, the product does not do it yet.

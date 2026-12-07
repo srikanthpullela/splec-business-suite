@@ -31,8 +31,11 @@ Users must not confuse invoiced revenue, collected cash and expenses.
   `subtotal`, `discountTotal`, `taxableAmount`, `cgstTotal`, `sgstTotal`, `igstTotal`,
   `taxTotal`, `total`, `balanceDue = total − amountPaid`.
 - Each line stores `hsn_sac` and `tax_rate` (default 18%).
-- **Invoice numbering** per tenant: `{invoice_prefix}-{invoice_next_number}` allocated on **issue**
-  under a row lock on `company_profiles` (`UNIQUE(tenant_id, number)`), so drafts don't consume numbers.
+- **Invoice numbering** per tenant: `{invoice_prefix}/{fiscal year}/{seq:4}` (e.g. `INV/2026-27/0001`,
+  fiscal year from `company_profiles.fiscal_year_start_month`), allocated on **issue** by atomically
+  incrementing `company_profiles.invoice_next_number` (`UNIQUE(tenant_id, number)`), so drafts
+  (`DRAFT-…`) don't consume numbers. Quotations use the same scheme with `quote_prefix` /
+  `quote_next_number` (e.g. `QT/2026-27/0001`) and the same GST engine.
 - Issued invoices are immutable (corrections via cancel or credit notes — Planned); seller/buyer
   details snapshotted at issue (`seller_snapshot`, `buyer_snapshot`).
 - Payments update `amount_paid`/`balance_due`/status (`PARTIALLY_PAID`/`PAID`) in the same transaction.

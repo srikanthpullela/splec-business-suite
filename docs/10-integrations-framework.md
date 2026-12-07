@@ -1,10 +1,18 @@
 # 10 — Integrations Framework
 
-> **Status:** The catalog, per-tenant connection storage with encrypted credentials, and
-> **Outgoing Webhooks** are MVP. Everything else in this document (connector SDK runtime, OAuth
-> flows, sync engine, inbound webhooks, Jira/GitHub/Slack/Razorpay connectors) is **Planned
-> (P3/P4/P6)**. The marketplace shows those providers as **Coming soon**
-> (`availability: 'coming_soon'` in `packages/shared/src/integrations.ts`).
+> **Status (current build):**
+>
+> - **MVP:** marketplace catalog with honest availability, per-tenant connection storage with
+>   AES-256-GCM encrypted credentials, `ConnectorRegistry`, **Outgoing Webhooks** (`available`).
+> - **Beta** (implemented and tested, marked *Beta* in the marketplace): **GitHub** (fine-grained
+>   personal access token), **Jira Cloud** (API token), **Razorpay** (per-company API keys). See
+>   [§3a Current Beta connectors](#3a-current-beta-connectors).
+> - **Planned (P6):** OAuth 2.0 flows (incl. GitHub App and Jira 3LO), a generic sync engine
+>   (scheduling, sync runs, conflict policies), Slack and every other catalog provider
+>   (`coming_soon`).
+>
+> Sections 3–7 and 11 describe the **target framework**; where the current Beta implementation is
+> simpler, that is called out explicitly.
 
 ## 1. Goals
 
@@ -22,17 +30,18 @@
 flowchart TB
   UI[Marketplace / Connected apps UI] --> API[Integrations module API]
   API --> Registry[ConnectorRegistry]
-  Registry --> C1[WebhooksConnector - MVP]
-  Registry --> C2[JiraConnector - Planned]
-  Registry --> C3[GitHubConnector - Planned]
-  Registry --> C4[SlackConnector - Planned]
-  Registry --> C5[RazorpayConnector - Planned]
-  API --> Vault[CredentialVault<br/>AES-256-GCM]
+  Registry --> C2[JiraConnector - Beta]
+  Registry --> C3[GithubConnector - Beta]
+  Registry --> C5[RazorpayConnector - Beta]
+  Registry -.-> C4[SlackConnector - Planned]
+  OutHooks[Outgoing webhooks - MVP<br/>built-in, outbox consumer]
+  API --> Vault[CryptoService<br/>AES-256-GCM]
   Vault --> DB[(integration_connections)]
-  Sync[Sync engine - Planned] --> Registry
-  Sync --> Links[(integration_entity_links)]
-  Inbound["POST /integrations/hooks/:connectionToken"] --> Verify[Signature + replay check] --> Registry
-  Outbox[(outbox_events)] --> Dispatcher --> Registry
+  C2 --> Links[(external_links)]
+  C3 --> Links
+  Sync[Generic sync engine - Planned] -.-> Registry
+  Inbound["POST /webhooks/razorpay or github /:id"] --> Verify[Signature check + dedupe<br/>inbound_webhook_events] --> C3 & C5
+  Outbox[(outbox_events)] --> Dispatcher --> OutHooks
 ```
 
 ## 3. Connector SDK
@@ -77,7 +86,7 @@ export interface ConnectionContext {
   getCredentials(): Promise<Credentials>;       // decrypted on demand, never logged
   setCredentials(c: Credentials): Promise<void>; // re-encrypts (token refresh)
   http: RateLimitedHttpClient;                   // retries, backoff, Retry-After, timeouts
-  links: EntityLinkStore;                        // integration_entity_links helper
+  links: EntityLinkStore;                        // external_links helper
   logger: ScopedLogger;                          // redacts secrets
 }
 
@@ -130,6 +139,69 @@ export interface Connector {
 the shared catalog. A provider is only marked `available` in the catalog when its connector is
 registered, tested and documented.
 
+### 3.1 Interface implemented today
+
+The interface currently in code (`apps/api/src/modules/platform/integrations/connector.ts`) is a
+subset of the SDK above; it will grow towards it as OAuth and the sync engine land:
+
+```ts
+export interface Connector {
+  readonly key: string;                       // catalog key: 'github' | 'jira' | 'razorpay'
+  readonly provider: IntegrationProvider;     // entry from INTEGRATION_PROVIDERS
+  connect(tenantId: string, input: ConnectIntegrationInput): Promise<ConnectIntegrationResultDto>;
+  disconnect(connectionId: string): Promise<void>;   // revoke remote grant (best effort) + delete credentials
+  sync?(connectionId: string): Promise<void>;
+  handleWebhook?(connectionId: string, headers: Record<string, string>, rawBody: string): Promise<void>;
+  healthCheck?(connectionId: string): Promise<ConnectorHealth>;
+}
+```
+
+**Registration.** `ConnectorRegistry` (`platform/integrations/connector-registry.ts`) is the
+lookup used by `POST /integrations/:provider/connect` and `DELETE /integrations/connections/:id`.
+Feature modules register their connectors in `onModuleInit`:
+
+```ts
+export class ConnectorsModule implements OnModuleInit {
+  constructor(private readonly registry: ConnectorRegistry,
+              private readonly github: GithubConnector,
+              private readonly jira: JiraConnector) {}
+  onModuleInit() {
+    this.registry.register(this.github);
+    this.registry.register(this.jira);
+  }
+}
+// GatewaysModule does the same for RazorpayConnector.
+```
+
+`register()` throws if the provider is still `coming_soon` in the shared catalog, so a connector
+can't be exposed before the catalog says so — and a `coming_soon` provider can never be connected.
+
+## 3a. Current Beta connectors
+
+| | GitHub | Jira Cloud | Razorpay |
+|---|---|---|---|
+| Catalog | `development`, `authType: api_key`, `beta` | `project_management`, `authType: api_key`, `beta` | `payments`, `authType: api_key`, `beta` |
+| Credentials today | Fine-grained **personal access token**, validated with `GET /user` | Site URL (`*.atlassian.net` only) + account email + **API token**, validated with `/rest/api/3/myself`; passwords are rejected | Company's own **key id + key secret + webhook secret**; mode (test/live) derived from the key id; validated against Razorpay |
+| Storage | Encrypted in `integration_connections.credentials_enc`; never returned (status endpoints show masked values only). One connection per company | same | same; reconnecting replaces keys in place so the webhook URL stays the same |
+| Planned auth | **GitHub App** installation (short-lived installation tokens) / OAuth | **OAuth 2.0 (3LO)** with rotating refresh tokens | — (API keys are Razorpay's model); Razorpay OAuth for partners optional later |
+| Inbound | `POST /webhooks/github/:repositoryLinkId` — per-repository-link secret (encrypted), `X-Hub-Signature-256` verified over the raw body, de-duplicated by `X-GitHub-Delivery` in `inbound_webhook_events` | none yet (import + incremental sync; Jira webhooks Planned) | `POST /webhooks/razorpay/:connectionId` — `X-Razorpay-Signature` HMAC-SHA256 over the raw body with the company's webhook secret; de-duplicated by event id in `inbound_webhook_events` |
+| What it does | Links repositories to projects (`repository_links`) and creates the repo webhook (manual setup fallback); links commits and PRs to tasks by key; records workflow runs as the project's CI status. **Never triggers deployments** | Imports selected projects and issues; re-import/sync updates linked tasks (dedupe via `external_links`); incremental sync from a watermark with overlap; capped runs resume; 429 retried with `Retry-After` | Pay links, hosted Checkout, signature-verified + server-confirmed recording, signed webhooks, reconciliation refresh — see §11.4 |
+| Disconnect | Removes webhooks Splec created (best effort), wipes token and webhook secrets; links kept as history | Wipes the encrypted token (Jira API tokens can only be revoked by their owner at id.atlassian.com); links kept | Wipes keys; pay pages fall back to offline payment instructions |
+| Not yet | OAuth/GitHub App, GitLab/Bitbucket, deployments | OAuth 3LO, two-way sync, Jira webhooks | Gateway refunds via API, Cashfree/Stripe |
+
+Shared building blocks used by these connectors:
+
+- `connectors/http.ts` — JSON client with timeouts, up to 3 retries on HTTP 429 honouring
+  `Retry-After` (seconds or HTTP date) else exponential backoff, `redirect: manual` for
+  user-supplied hosts, and error mapping that **never returns 401** to Splec clients (a provider
+  401 must not sign the user out of Splec).
+- `external_links` — duplicate-free mapping (unique on tenant, provider, external type/id and local
+  entity); all writes are insert-if-absent / upserts.
+- `inbound_webhook_events` — per-provider delivery de-duplication with signature validity and
+  processing status; repeated invalid-signature deliveries are rate limited per endpoint.
+- Connection health: provider failures set `last_error` and publish `integration.error`;
+  recovery clears it.
+
 ## 4. Connection lifecycle
 
 ```mermaid
@@ -179,25 +251,41 @@ sequenceDiagram
   advisory lock (`pg_try_advisory_xact_lock(hash(connectionId))`) so concurrent jobs don't race
   rotating refresh tokens; failure → `ERROR` + `integration.error` + notification to connector owner.
 - **Revoke**: on disconnect call `revokeUrl` (if any), delete provider-side webhooks, wipe
-  `credentials_enc`, set `DISCONNECTED`, keep `integration_entity_links` (so a reconnect doesn't
+  `credentials_enc`, set `DISCONNECTED`, keep `external_links` (so a reconnect doesn't
   duplicate) unless the user chooses "Disconnect and remove imported links".
 
 ## 5. Credential encryption & key rotation
 
-- `credentials_enc` / `secret_enc` / `mfa_secret_enc` format:
-  `v1:<keyId>:<base64 iv(12B)>:<base64 ciphertext>:<base64 authTag(16B)>`, AES-256-GCM with
-  **AAD = `tenantId:connectionId`** (binds the ciphertext to its row; copying it to another tenant's
-  row fails decryption).
-- Keys come from environment (`ENCRYPTION_KEYS` = JSON map of `keyId → 32-byte base64`,
-  `ENCRYPTION_ACTIVE_KEY_ID`). Planned: cloud KMS envelope encryption.
-- **Rotation**: add new key → set active → background re-encrypt job (system context, audited)
-  rewrites rows still on the old `keyId` → remove old key after verification. Decryption supports
-  all configured key IDs.
-- Plaintext credentials exist only in memory for the duration of a call; never logged (logger
-  redaction), never returned by the API (responses expose `hasCredentials: true`, scopes,
-  `externalAccountId`, `lastSyncAt`, `lastError`).
+**Current implementation (`core/crypto/crypto.service.ts`):**
+
+- `credentials_enc`, `webhook_endpoints.secret_enc`, `repository_links.webhook_secret_enc` and
+  `users.mfa_secret_enc` use AES-256-GCM with a random 12-byte IV, stored as
+  `v1:<base64(iv | authTag | ciphertext)>`.
+- A single key comes from `ENCRYPTION_KEY` (32 bytes base64, or derived with SHA-256 from a
+  passphrase). The public quotation share-link token key is also derived from it (HMAC with a
+  purpose label). After rotating `ENCRYPTION_KEY`, existing quotation links keep working (lookup
+  is by token hash) but can no longer be *shown again* in the app; staff generate a new link.
+  Rotating it also makes existing ciphertexts unreadable, so credentials must be re-entered until
+  versioned keys (below) exist.
+- Plaintext credentials exist only in memory for the duration of a call; never logged, never
+  returned by the API (status endpoints expose masked identifiers, mode, scopes, `lastSyncAt`,
+  `lastError`).
+
+**Planned hardening:**
+
+- Versioned keys: `v2:<keyId>:…` with `ENCRYPTION_KEYS` (map of key id → key) and an active key
+  id; decryption supports all configured keys.
+- **AAD = `tenantId:rowId`** to bind each ciphertext to its row (copying it to another tenant's
+  row would fail decryption).
+- Rotation: add new key → set active → audited background re-encrypt job → remove old key.
+- Cloud KMS envelope encryption for paid tiers.
 
 ## 6. Sync engine (Planned P6)
+
+Today the Jira connector implements a connector-specific subset of this design (watermark cursor
+with overlap, paging, resumable capped runs, 429 handling, dedupe via `external_links`, last
+sync/error on the connection). The generic engine below generalises it.
+
 
 | Concern | Design |
 |---|---|
@@ -206,27 +294,31 @@ sequenceDiagram
 | Pagination | Page through results; checkpoint cursor after each committed page so a crash resumes. |
 | Rate limits | `RateLimitedHttpClient`: honours `Retry-After` and provider headers (`X-RateLimit-Remaining`), token-bucket per connection, exponential backoff with jitter for 429/5xx, max attempts, circuit-breaker to `ERROR` after sustained failures. |
 | Retries | Network/5xx/429 retried; 4xx validation errors recorded as item-level failures without aborting the run. |
-| Duplicate prevention | `integration_entity_links` with `UNIQUE(connection_id, external_type, external_id)`; every import is an upsert keyed by the link. Local creations pushed outward record the link *before* calling the provider (pending state) to avoid double-creates on retry. |
+| Duplicate prevention | `external_links` (implemented; unique on tenant, provider, external type/id, local entity); every import is an upsert keyed by the link. Local creations pushed outward record the link *before* calling the provider (pending state) to avoid double-creates on retry. |
 | Conflict resolution | Per-field ownership configured per connection: **source of truth = provider** (default for imported tool), **Splec**, or **last-writer-wins** by comparing `external_updated_at` vs `local_updated_at` against the stored link timestamps. Conflicts where both sides changed since last sync are logged to the run and surfaced in the UI; the default resolution follows the configured owner. |
 | Loop prevention | Changes applied from a sync are tagged (`origin = connectionId`) so the outbound handler doesn't echo them back; content hash on the link skips no-op updates. |
 | Observability | `integration_sync_runs` (status, counts, errors, duration); `last_sync_at`, `last_error` on the connection; alerts on repeated failure. |
 
 ## 7. Inbound webhooks
 
-1. **Routing**: each connection gets an opaque, unguessable `connectionToken` (stored hashed);
-   providers call `POST /api/v1/integrations/hooks/:connectionToken` (payments:
-   `/payments/webhooks/:gateway/:connectionToken`). The tenant is derived from the token — never
-   from the payload.
+1. **Routing**: provider-specific public endpoints under `/webhooks/*`:
+   `POST /webhooks/razorpay/:connectionId` and `POST /webhooks/github/:repositoryLinkId`. The id
+   in the path selects the connection / repository link and therefore the tenant — never the
+   payload. The id is not a secret: authenticity comes **only** from the signature, verified with
+   that tenant's own secret before anything is processed. (Target design: opaque per-connection
+   tokens for providers that can't sign.)
 2. **Raw body** is captured before JSON parsing for signature verification.
 3. **Signature verification** with the provider's scheme (HMAC-SHA256 for GitHub
    `X-Hub-Signature-256`, Razorpay `X-Razorpay-Signature`, Slack `X-Slack-Signature` with
    timestamp; Jira OAuth-app webhooks via JWT/secret as documented by Atlassian), constant-time
    comparison. Invalid → `401`, logged, counted.
-4. **Replay protection**: reject timestamps older than 5 minutes where the provider supplies one;
-   store provider delivery/event IDs in an inbound-dedup table (Planned `integration_inbound_events`,
-   unique per connection + external event id) → duplicates return `200` without re-processing.
-5. **Fast ack**: verify, persist, enqueue (outbox), return `2xx` within the provider's timeout;
-   processing happens asynchronously in the tenant context.
+4. **Replay protection**: provider delivery/event IDs are stored in `inbound_webhook_events`
+   (implemented; unique per tenant + provider + event id) → duplicates return `2xx` without
+   re-processing; a delivery stuck in `RECEIVED` after a crash can be taken over by a retry after
+   5 minutes. Timestamp tolerance is applied where the provider signs a timestamp (Slack, Planned).
+5. **Ack**: Beta connectors verify, de-duplicate and process synchronously inside a tenant
+   transaction (small payloads), then return `2xx`. Target: persist + enqueue and process
+   asynchronously for heavy providers.
 6. **Idempotent processing** using entity links and natural unique keys (e.g.
    `payments (tenant_id, gateway, gateway_payment_id)`).
 
@@ -255,9 +347,9 @@ payments). The UI renders setup steps and toggles from them; the sync engine onl
 resources; the catalog `capabilities` strings (marketing-level) are derived from the same
 declaration when a connector becomes available.
 
-## 11. Provider specifics (Planned)
+## 11. Provider specifics (target design; current Beta status noted per provider)
 
-### 11.1 Jira (Atlassian Cloud) — P4/P6
+### 11.1 Jira (Atlassian Cloud) — Beta today (API token, import + sync); OAuth 3LO & two-way sync Planned
 
 | Aspect | Design |
 |---|---|
@@ -268,50 +360,60 @@ declaration when a connector becomes available.
 | Import | Issues (type → `TaskType`, status category → `TaskStatus` via a configurable mapping, priority, assignee matched by email to active memberships or left unassigned, sprints → `sprints`, epics → `epic_id`, comments). Stored with links `(jira, issue, <issueId>) ↔ (task, <taskId>)`; Jira key kept in task metadata. |
 | Sync | Dynamic webhooks registered per site (issue created/updated/deleted, comment created, sprint events) + periodic JQL incremental sync (`updated >= cursor`) to catch missed webhooks; Jira webhooks expire and are refreshed by the scheduler. |
 | Conflict handling | Default: Jira is source of truth for imported projects (Splec fields read-only except Splec-only fields such as billing links); optional two-way mode with last-writer-wins per field and conflict log. |
-| Duplicate prevention | `integration_entity_links` unique on `(connection_id, 'issue', issueId)`; re-running import updates, never duplicates; reconnect re-uses links. |
+| Duplicate prevention | `external_links` unique on `(connection_id, 'issue', issueId)`; re-running import updates, never duplicates; reconnect re-uses links. |
 | Disconnect | Delete registered webhooks, revoke refresh token, keep imported tasks as native Splec tasks (user choice to archive). |
 
-### 11.2 GitHub — P4
+### 11.2 GitHub — Beta today (fine-grained PAT); GitHub App Planned
 
 | Aspect | Design |
 |---|---|
 | Auth | **GitHub App** (preferred over OAuth App): fine-grained repository permissions, installation per organisation/account → `installation_id` stored per connection; short-lived installation tokens minted on demand (no long-lived user tokens). |
 | Permissions | Contents: read, Pull requests: read, Metadata: read, Deployments: read (optional), Commit statuses: read; webhooks for `push`, `pull_request`, `release`, `deployment_status`, `installation`. |
-| Linking | Task key regex `\b([A-Z][A-Z0-9]{1,9})-(\d+)\b` matched in branch names, commit messages and PR titles/bodies; resolved to a task within the tenant (project code + number). Links stored in `integration_entity_links` (commit SHA / PR number ↔ task). |
+| Linking | Task key regex `\b([A-Z][A-Z0-9]{1,9})-(\d+)\b` matched in branch names, commit messages and PR titles/bodies; resolved to a task within the tenant (project code + number). Links stored in `external_links` (commit SHA / PR number ↔ task). |
 | Effects | Task "Development" panel shows branches, commits, PR status; optional automation (P7): PR merged → move task to `TESTING`/`DONE`. Releases/deployments feed `releases`/`deployments`. |
 | Security | Webhook secret verification (`X-Hub-Signature-256`); repository selection limited to what the installer granted. |
 
-### 11.3 Slack — P6
+### 11.3 Slack — Planned (P6)
 
 OAuth v2 bot token with `chat:write`, `channels:read`; per-tenant channel mappings
 (e.g. `invoice.issued` → #finance, `task.assigned` → DM via user mapping by email); slash command
 `/splec` (Planned) verified with Slack signing secret + timestamp; messages contain only what the
 recipient channel members should see (no finance data to non-finance channels by default).
 
-### 11.4 Razorpay (payments) — P3
+### 11.4 Razorpay (payments) — Beta (implemented)
 
-| Aspect | Design |
+| Aspect | Implementation |
 |---|---|
-| Auth | Per-tenant **API key id + secret** and **webhook secret**, entered by the tenant's owner/finance admin, stored encrypted (`payment_gateway_accounts` / connection). Test and live modes kept separate. |
-| Flow | Invoice "Pay online" → create Razorpay order/payment link (amount = balance due in paise, `notes: {tenantId, invoiceId}`) → client pays on Razorpay checkout → Razorpay webhook (`payment.captured`, `payment.failed`, `refund.processed`) → verify `X-Razorpay-Signature` → idempotent upsert into `payments` (unique `(tenant_id, gateway, gateway_payment_id)`) → update invoice `amount_paid`/`balance_due`/status → receipt number → `payment.received` → notify + email receipt. |
-| Never | Store card/UPI credentials or CVV; trust client-side "success" callbacks (only verified webhooks or server-side fetch confirm payment). |
-| Reconciliation | Daily job fetches payments for the last N days and fixes missed webhooks idempotently. |
-
-Cashfree and Stripe follow the same `PaymentGatewayConnector` interface (`createOrder`,
-`verifyWebhook`, `parseEvent`, `refund`, `fetchPayment`).
+| Auth | Per-company **key id + key secret + webhook secret**, entered by an admin with `integrations.manage`, validated against Razorpay and stored encrypted in `integration_connections`. Mode (`test` / `live`) derived from the key id prefix. One connection per company. |
+| Pay links | `POST /invoices/:id/pay-link` → `/pay/:token`: 256-bit random token, only SHA-256 stored (`share_links`), revocable, expiring; only the newest 5 per invoice stay active. Only payable invoices get links. |
+| Checkout | `POST /public/pay/:token/order` creates a Razorpay order for the exact balance due in paise (`payment_orders`; reused for 15 min for the same amount; ₹1 minimum). Hosted Checkout collects UPI/card/net banking — **no card data touches Splec**. |
+| Confirmation | `POST /public/pay/:token/verify` checks the Checkout signature **and** fetches the payment from Razorpay before recording — never trusts the browser alone. |
+| Webhooks | `POST /webhooks/razorpay/:connectionId` for `payment.captured`, `order.paid`, `payment.failed`; `X-Razorpay-Signature` (HMAC-SHA256 of the raw body with the webhook secret) verified in constant time; event ids de-duplicated in `inbound_webhook_events`; repeated invalid signatures → 429. |
+| Idempotent recording | Verify, webhook and the staff *Refresh* (reconciliation) all call one recording path: invoice row lock + unique `payments (tenant_id, gateway, gateway_payment_id)` → exactly one payment; receipt number; `payment.received`. |
+| Edge cases | Money actually received is never rejected: overpayments and payments on cancelled/draft invoices are recorded and **flagged for review** (notes + audit); balance never goes negative. `payment.failed` marks the order `FAILED` and never records money. Rejected stored keys flag the connection. |
+| Planned | Refunds via the Razorpay API (refunds are currently *recorded* in Splec only), Cashfree / Stripe via the same gateway interface, SaaS subscription billing (P8). |
 
 ## 12. Adding a new connector
 
-1. Add/confirm the provider entry in `packages/shared/src/integrations.ts` (keep
-   `availability: 'coming_soon'` until done).
-2. Create `apps/api/src/modules/integrations/connectors/<key>/` implementing `Connector`
-   (metadata with least-privilege scopes, `connect`, `disconnect`, `healthCheck`, optional
-   `sync`/`handleWebhook`/`handleEvent`).
-3. Define `configSchema` (Zod) and field mappings; register in `ConnectorRegistry`.
-4. Store provider client IDs/secrets (platform-level OAuth app credentials) in environment config,
+1. Add/confirm the provider entry in `packages/shared/src/integrations.ts` and keep
+   `availability: 'coming_soon'` while building it (the registry refuses to register it, so it
+   can't be connected by accident).
+2. Implement `Connector` (`apps/api/src/modules/platform/integrations/connector.ts`) in the
+   owning feature module (e.g. `modules/connectors/<key>/` or `modules/gateways/`): least-privilege
+   credentials, `connect` (validate with a cheap authenticated call, then encrypt via
+   `CryptoService`), `disconnect` (revoke/remove provider-side hooks best effort, wipe
+   credentials), optional `sync` / `handleWebhook` / `healthCheck`.
+3. Register it from the module's `onModuleInit` with `ConnectorRegistry.register(connector)`.
+4. Inbound webhooks: add a `@Public()` route under `/webhooks/<provider>/:id` (the
+   route-permission test only allows public routes under `/auth`, `/health`, `/public`,
+   `/webhooks` and `/invitations/token`), verify the signature over the raw body with the tenant's
+   secret, de-duplicate via `inbound_webhook_events`, write through `external_links` / natural
+   unique keys.
+5. Use `connectors/http.ts` for provider calls (timeouts, 429 + `Retry-After`, safe error mapping).
+6. Store platform-level app credentials (future OAuth client ids/secrets) in environment config,
    never in code.
-5. Tests: contract tests with recorded fixtures (signature verification, pagination, rate-limit
-   headers), idempotency tests (replay same webhook/sync twice), disconnect revokes, tenant
-   isolation (connection of tenant A never processes payloads for B).
-6. Add setup docs and a privacy note (what data is read/written).
-7. Security review (scopes, data flow) → flip `availability` to `beta`, then `available`.
+7. Tests: unit tests for signature verification and mappings; e2e with a stubbed provider covering
+   idempotency (replay the same webhook/import twice), invalid signatures, disconnect, permissions
+   and tenant isolation (a connection of tenant A never processes payloads for B).
+8. Add setup docs and a privacy note (what data is read/written).
+9. Security review (scopes, data flow) → flip `availability` to `beta`, then `available`.

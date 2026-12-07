@@ -28,7 +28,7 @@ flowchart LR
   end
   DB[(Managed Postgres - TLS)]
   Browser -- TB1: HTTPS --> API
-  Provider -- TB2: signed webhooks - Planned --> API
+  Provider -- TB2: signed webhooks - Razorpay and GitHub --> API
   Dispatcher -- TB3: HTTPS signed --> Receiver
   API -- TB4: TLS, app role NOBYPASSRLS --> DB
 ```
@@ -45,22 +45,29 @@ flowchart LR
 | T6 | Injection (SQL, NoSQL, command) | Tampering | Crafted `sort` param | Prisma parameterised queries; raw SQL only via tagged templates; `sort` whitelisted; Zod validation | MVP |
 | T7 | XSS | Tampering / disclosure | Script in task description or client name | React escaping; markdown rendered with sanitiser (no raw HTML); strict CSP via Helmet; no `dangerouslySetInnerHTML` on user content | MVP |
 | T8 | SSRF via webhooks/integrations | Disclosure | Webhook URL `http://169.254.169.254/` | https only; DNS resolution + block private, loopback, link-local, metadata ranges; no redirects; timeouts | MVP (webhooks) |
-| T9 | Forged inbound webhooks | Spoofing | Fake "payment captured" | Per-connection signature verification, timestamp tolerance, dedup by provider event id, server-side payment confirmation | Planned (P3/P6) |
-| T10 | Secrets leakage | Disclosure | Integration credentials returned in API / logs | AES-256-GCM at rest with AAD; never returned; log redaction; secrets only in env | MVP |
+| T9 | Forged / replayed inbound webhooks | Spoofing / Tampering | Fake "payment captured"; replayed GitHub delivery | Raw-body HMAC verification with the **tenant's own** secret (Razorpay `X-Razorpay-Signature`, GitHub `X-Hub-Signature-256`), constant-time compare; dedupe by provider event / delivery id in `inbound_webhook_events`; repeated invalid signatures rate limited; Razorpay payments additionally confirmed server-side via the Razorpay API and recorded idempotently (unique gateway payment id) | MVP (Beta connectors) |
+| T10 | Secrets leakage | Disclosure | Integration credentials returned in API / logs | AES-256-GCM at rest; never returned (status endpoints show masked ids only); log redaction; secrets only in env. AAD binding + versioned keys Planned | MVP |
 | T11 | Repudiation | Repudiation | "I didn't cancel that invoice" | Audit log written in same tx with actor, IP, UA, request ID; platform audit log | MVP |
 | T12 | DoS / resource exhaustion | DoS | Huge payloads, unbounded lists | Body size limit (1 MB JSON), `pageSize ≤ 100`, rate limits, query timeouts (`statement_timeout`) | MVP |
 | T13 | Malicious file upload | Tampering | Malware in documents | Signed URLs, MIME/size limits, private bucket, malware scan, `Content-Disposition: attachment` | Planned (P5) |
 | T14 | Platform admin overreach | Disclosure | Super admin reads tenant invoices | Platform endpoints return metadata/counts only; audited; no impersonation | MVP |
 | T15 | Supply chain | Tampering | Compromised npm package | Lockfile, `npm audit`/Dependabot, minimal deps in `@splec/shared`, pinned base images | Partially (Planned CI) |
 | T16 | AI prompt injection / data exfiltration | Disclosure | Task text instructs assistant to reveal other data | Tools run with caller context (RLS + RBAC); no write without confirmation; output citations; red-team tests | Planned (P7) |
+| T17 | Public link guessing or leakage | Information disclosure | Enumerating `/q/:token` or `/pay/:token`; a forwarded link | 256-bit tokens; only SHA-256 stored (DB leak reveals no usable links); revocable and expiring; strict format check; all invalid/revoked/expired → `404`; per-IP throttling; pages show only client-safe fields; pay links only for payable invoices, newest 5 active | MVP |
+| T18 | Client portal user overreach | Elevation / Disclosure | Client user calls staff endpoints, or reads another client's invoices | `client` role has only `portal.access`; staff endpoints need staff permissions; `/portal/*` scoped to tenant **and** client (`client_portal_access`) with 404 outside scope; allow-listed DTOs; internal comments/notifications never exposed; e2e portal isolation suite | MVP |
+| T19 | New route shipped without authorization | Elevation | Developer forgets `@RequirePermissions` | Route-permission regression test fails the build for any unreviewed member-level route and any public route outside `/auth`, `/health`, `/public`, `/webhooks`, `/invitations/token` | MVP |
 
 ## 3. Controls mapped to requirements
 
 | Requirement | Control (implementation) | Status |
 |---|---|---|
 | Tenant isolation | Shared schema + `tenant_id` + composite indexes; FORCE RLS `tenant_isolation`; app role `NOSUPERUSER NOBYPASSRLS`; transaction-local `set_config`; fail-closed; system context only for audited jobs; isolation & RLS-coverage tests. See [04-multi-tenancy.md](04-multi-tenancy.md). | MVP |
-| RBAC | 59 permission keys; system + custom roles; owner protections; project-scoped visibility. See [05-roles-permissions.md](05-roles-permissions.md). | MVP |
-| API authorization | Global `JwtAuthGuard` (opt-out with `@Public`), `PermissionsGuard`, service-level row checks; deny by default; a test fails if a non-public route lacks `@RequirePermissions` or an explicit `@AuthenticatedOnly`. | MVP |
+| RBAC | 70 permission keys; system + custom roles; owner protections; project-scoped visibility. See [05-roles-permissions.md](05-roles-permissions.md). | MVP |
+| API authorization | Global `JwtAuthGuard` (opt-out with `@Public`), permission guard (`@RequirePermissions` = all, `@RequireAnyPermission` = any), `@PlatformAdminOnly`, service-level row checks; deny by default. **Route-permission regression test** (`apps/api/test/route-permissions.e2e-spec.ts`) enumerates every route at boot: each must be public, platform-only or permission-gated, or be on a short reviewed member-level allow-list (own account/session, own notifications, permission-filtered search, plan catalogue) — because an ungated route is reachable by any member, including portal-only client users. Public routes are restricted to `/auth/*`, `/health`, `/public/*`, `/webhooks/*`, `/invitations/token/*`. | MVP |
+| Client portal isolation | Client users = `client` role (`portal.access` only) + `client_portal_access` link to one client. Portal queries run in the tenant transaction (RLS) **and** filter by that client; only `client_portal_visible` projects, `client_visible` tasks, non-internal comments, own invoices/payments/quotations; out-of-scope ids → 404; staff pickers and directory exclude/deny client users; a notification guard removes staff-only notifications addressed to client users; revocation suspends the membership (effective next request). Covered by `portal.e2e-spec` (client A vs client B, other tenant, staff endpoints). | MVP |
+| Public share & pay links | Quotation links: token = HMAC(server key, link id), only SHA-256(token) stored, so the app can re-show a link without storing it; pay links: random 256-bit tokens, hash-only, cannot be re-shown. Both revocable, expiring, throttled; invalid/revoked/expired → 404; public responses are client-safe allow-lists; public quote responses and payments are audited. | MVP |
+| Inbound webhooks | Raw body captured before parsing; HMAC verification with per-tenant secrets (Razorpay webhook secret, per-repository GitHub secret, both encrypted); dedupe in `inbound_webhook_events`; invalid deliveries logged and rate limited; the path id only selects the tenant's connection — authenticity comes from the signature. Payments are never recorded on the browser's word (Checkout signature + Razorpay API confirmation). | MVP (Beta connectors) |
+| Third-party credentials | Token/API-key connectors (GitHub fine-grained PAT, Jira API token, Razorpay keys) validated before storing, encrypted, never returned; Jira passwords rejected; disconnect wipes credentials and webhook secrets; provider 401s are never passed through as Splec 401s. OAuth with least-privilege scopes Planned. | MVP (Beta) |
 | Input validation | Zod schemas from `@splec/shared` on params, query and body; unknown keys stripped; strings trimmed and length-limited; enums validated; money bounded. | MVP |
 | Output encoding | JSON only from API; React escaping in UI; DTO mappers whitelist fields (no password hashes, token hashes, `*_enc` columns ever serialized). | MVP |
 | CSRF | Bearer access tokens; refresh cookie `SameSite=Strict`, path `/api/v1/auth`; custom header `X-Splec-CSRF: 1` on refresh/logout; strict CORS allow-list (credentials only for configured origins). | MVP |
@@ -68,7 +75,7 @@ flowchart LR
 | Security headers | Helmet: CSP (`default-src 'self'`; no inline scripts; `connect-src` self), HSTS (1 year, includeSubDomains), `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `frame-ancestors 'none'`, `Permissions-Policy` minimal. | MVP |
 | File uploads | Signed URLs, tenant-prefixed keys, size/MIME allow-list, malware scan, private bucket. | Planned (P5) |
 | Encryption in transit | HTTPS only (platform TLS + HSTS); Postgres `sslmode=require`; outgoing webhooks https only. | MVP |
-| Encryption at rest | Managed Postgres disk encryption (provider); application-level AES-256-GCM for MFA secrets, integration credentials, webhook secrets with key IDs for rotation. | MVP |
+| Encryption at rest | Managed Postgres disk encryption (provider); application-level AES-256-GCM (`v1:` format, single `ENCRYPTION_KEY`) for MFA secrets, integration credentials and webhook secrets. Versioned keys, AAD row binding and KMS are Planned. | MVP |
 | Credential storage | Passwords: Argon2id (`@node-rs/argon2`, memory-hard parameters per OWASP). Refresh tokens, email/reset/invite tokens: random ≥ 256-bit, stored as SHA-256 hashes only, single use, expiring. | MVP |
 | Audit logs | `audit_logs` (tenant) and `platform_audit_logs`, written in the same transaction; viewer with `audit.view`; append-only by convention (no update/delete endpoints). Planned: hash chaining / export to immutable storage. | MVP |
 | Backups | Provider automated backups (Neon PITR / Supabase daily). Planned: documented RPO/RTO, quarterly restore drill, encrypted off-site logical backups for paid tier. | Partial |
@@ -160,7 +167,11 @@ Keep an on-call contact list, a status page (Planned), and pre-written customer 
 
 - [ ] RLS coverage test passes; app DB role verified `NOSUPERUSER NOBYPASSRLS`; migrations run with a separate role.
 - [ ] Two-tenant isolation e2e suite covers every module's list/get/update/delete and every foreign-ID field.
-- [ ] Every non-public route has an explicit permission (metadata test green).
+- [ ] Route-permission regression test green; any change to its member-level allow-list or public-route patterns reviewed by a second engineer.
+- [ ] Portal isolation suite green (client A vs client B, other tenant, staff endpoints); manual check that no internal comment/notification reaches a client user.
+- [ ] Public quotation / pay links: tokens hash-only, expiry and revocation verified; throttles tuned; no internal fields in public responses.
+- [ ] Razorpay live keys entered by the customer only; webhook secret configured; signature rejection and duplicate delivery verified in live mode with a small real payment.
+- [ ] GitHub/Jira tokens: least-privilege scopes documented for customers (fine-grained PAT repository selection; Jira API token owner); disconnect verified to wipe credentials.
 - [ ] `JWT_SECRET`, `ENCRYPTION_KEYS`, DB URLs set as host secrets; `.env` not committed; secrets rotated from any dev values.
 - [ ] HTTPS enforced, HSTS on, CSP verified in browser (no violations), CORS allow-list = production origins only.
 - [ ] Cookies: `HttpOnly`, `Secure`, `SameSite=Strict`, path-scoped; CSRF header enforced.

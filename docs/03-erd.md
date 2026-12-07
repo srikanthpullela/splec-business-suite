@@ -29,6 +29,7 @@ erDiagram
   roles ||--o{ invitations : "assigned on accept"
   memberships ||--o{ invitations : "invited by"
   departments |o--o{ invitations : "pre-assigned"
+  clients |o--o{ invitations : "portal invite for"
   tenants ||--o{ departments : has
   memberships |o--o{ departments : heads
   tenants ||--o{ branches : has
@@ -127,6 +128,7 @@ erDiagram
     string invoice_prefix
     int invoice_next_number
     string quote_prefix
+    int quote_next_number
     json settings
   }
   subscriptions {
@@ -167,6 +169,7 @@ erDiagram
     uuid role_id FK
     uuid department_id FK
     string designation
+    uuid client_id FK "client portal invites only"
     uuid invited_by_id FK
     string token_hash UK
     enum status "PENDING ACCEPTED REVOKED EXPIRED"
@@ -218,6 +221,8 @@ erDiagram
   clients ||--o{ client_contacts : has
   memberships |o--o{ clients : owns
   leads |o--o| clients : "converted to"
+  clients ||--o{ client_portal_access : "portal users"
+  memberships ||--o| client_portal_access : "client user"
 
   pipeline_stages {
     uuid id PK
@@ -278,6 +283,14 @@ erDiagram
     uuid converted_from_lead_id UK
     datetime deleted_at
   }
+  client_portal_access {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK,UK "membership with role client"
+    uuid client_id FK
+    uuid created_by_id
+    datetime created_at
+  }
   client_contacts {
     uuid id PK
     uuid tenant_id FK
@@ -311,6 +324,8 @@ erDiagram
   tasks ||--o{ task_comments : has
   tasks ||--o{ task_activities : has
   tasks ||--o{ task_dependencies : "depends on"
+  projects ||--o{ releases : ships
+  releases |o--o{ tasks : includes
 
   projects {
     uuid id PK
@@ -359,6 +374,21 @@ erDiagram
     datetime start_date
     datetime end_date
     enum status "PLANNED ACTIVE COMPLETED"
+    datetime started_at
+    datetime completed_at
+    int committed_points "snapshot at start"
+  }
+  releases {
+    uuid id PK
+    uuid tenant_id FK
+    uuid project_id FK
+    string name "UK with tenant_id, project_id"
+    string version
+    string description
+    enum status "PLANNED IN_PROGRESS RELEASED CANCELLED"
+    datetime target_date
+    datetime released_at
+    string notes "generated changelog"
   }
   tasks {
     uuid id PK
@@ -376,6 +406,8 @@ erDiagram
     uuid epic_id FK
     uuid milestone_id FK
     uuid sprint_id FK
+    uuid release_id FK
+    bool client_visible "shown in client portal"
     datetime due_date
     decimal estimate_hours
     decimal actual_hours
@@ -422,6 +454,13 @@ erDiagram
   invoices |o--o{ payments : "settled by"
   clients |o--o{ payments : pays
   projects |o--o{ expenses : "cost of"
+  clients ||--o{ quotations : quoted
+  projects |o--o{ quotations : "quoted for"
+  quotations ||--o{ quotation_items : lines
+  quotations |o--o| quotations : "revises (previous_version_id)"
+  quotations |o--o| invoices : "converted to"
+  invoices ||--o{ payment_orders : "online checkout"
+  payment_orders |o--o| payments : "paid by"
 
   invoices {
     uuid id PK
@@ -500,11 +539,70 @@ erDiagram
     uuid created_by_id
     uuid approved_by_id
     datetime approved_at
+    string rejection_reason
+  }
+  quotations {
+    uuid id PK
+    uuid tenant_id FK
+    string number "UK with tenant_id, QT/FY/seq"
+    string title
+    uuid client_id FK
+    uuid lead_id
+    uuid project_id FK
+    enum status "DRAFT SENT ACCEPTED REJECTED EXPIRED CONVERTED"
+    int version
+    uuid previous_version_id FK,UK
+    datetime issue_date
+    datetime valid_until
+    string currency
+    enum tax_mode
+    decimal taxable_amount
+    decimal cgst_total
+    decimal sgst_total
+    decimal igst_total
+    decimal total
+    string payment_terms
+    string delivery_timeline
+    json seller_snapshot
+    json buyer_snapshot
+    datetime sent_at
+    datetime responded_at
+    string responded_by_name
+    string rejection_reason
+    uuid converted_invoice_id FK,UK
+    datetime deleted_at
+  }
+  quotation_items {
+    uuid id PK
+    uuid tenant_id FK
+    uuid quotation_id FK
+    string description
+    string hsn_sac
+    decimal quantity
+    decimal unit_price
+    decimal discount_percent
+    decimal tax_rate
+    decimal taxable_amount
+    decimal total
+    int position
+  }
+  payment_orders {
+    uuid id PK
+    uuid tenant_id FK
+    uuid invoice_id FK
+    enum gateway "RAZORPAY"
+    string gateway_order_id "UK with tenant_id, gateway"
+    decimal amount
+    string currency
+    enum status "CREATED PAID FAILED EXPIRED"
+    uuid payment_id
+    datetime paid_at
   }
 ```
 
-`payments (tenant_id, gateway, gateway_payment_id)` is unique → a gateway webhook delivered twice
-cannot create two payment rows (idempotency for Planned gateway integration).
+`payments (tenant_id, gateway, gateway_payment_id)` is unique → the Razorpay checkout verify call,
+the signed webhook and the reconciliation refresh can all report the same payment, yet exactly one
+`payments` row is created (the invoice row is locked while recording).
 
 ## 5. Platform services (tenant-scoped)
 
@@ -513,6 +611,8 @@ erDiagram
   memberships ||--o{ notifications : receives
   webhook_endpoints ||--o{ webhook_deliveries : logs
   outbox_events ||--o{ webhook_deliveries : "fan-out (event_id)"
+  integration_connections |o--o{ external_links : "created by"
+  integration_connections ||--o{ repository_links : "GitHub repos"
 
   audit_logs {
     uuid id PK
@@ -566,6 +666,55 @@ erDiagram
     string last_error
     uuid connected_by_id
   }
+  share_links {
+    uuid id PK
+    uuid tenant_id FK
+    string entity_type "quotation or invoice (pay link)"
+    uuid entity_id
+    string token_hash UK "sha256 of token"
+    datetime expires_at
+    datetime revoked_at
+    datetime last_viewed_at
+    int view_count
+    uuid created_by_id
+  }
+  inbound_webhook_events {
+    uuid id PK
+    uuid tenant_id FK
+    string provider "razorpay github"
+    string event_id "UK with tenant_id, provider"
+    string event_type
+    bool signature_valid
+    json payload
+    enum status "RECEIVED PROCESSED IGNORED FAILED"
+    string error
+    datetime received_at
+    datetime processed_at
+  }
+  external_links {
+    uuid id PK
+    uuid tenant_id FK
+    uuid connection_id FK
+    string provider "github jira"
+    string external_type "issue commit pull_request workflow_run project"
+    string external_id
+    string url
+    string title
+    string state
+    json data
+    string entity_type "task project"
+    uuid entity_id
+    datetime occurred_at
+  }
+  repository_links {
+    uuid id PK
+    uuid tenant_id FK
+    uuid connection_id FK
+    uuid project_id FK
+    string provider
+    string repo_full_name "UK with tenant_id, provider"
+    string webhook_secret_enc "AES-256-GCM"
+  }
   webhook_endpoints {
     uuid id PK
     uuid tenant_id FK
@@ -593,6 +742,55 @@ erDiagram
 `webhook_deliveries.event_id` references `outbox_events.id` logically (no DB FK, so outbox rows
 can be pruned independently of delivery logs).
 
+- `external_links` has a unique key on `(tenant_id, provider, external_type, external_id,
+  entity_type, entity_id)` — this is the duplicate-prevention mapping table (designed earlier as
+  `integration_entity_links`). Jira imports and GitHub webhooks upsert into it, so re-imports and
+  redelivered webhooks never duplicate tasks or links.
+- `share_links` backs both public quotation links (`/q/:token`) and invoice pay links
+  (`/pay/:token`); only token hashes are stored.
+- `inbound_webhook_events` de-duplicates provider deliveries (Razorpay event id, GitHub
+  `X-GitHub-Delivery`) and records signature validity and processing outcome.
+
+## 5a. Time tracking
+
+```mermaid
+erDiagram
+  memberships ||--o{ time_entries : logs
+  projects |o--o{ time_entries : "time on"
+  tasks |o--o{ time_entries : "time on"
+  memberships ||--o{ timesheets : submits
+  timesheets |o--o{ time_entries : groups
+
+  time_entries {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid project_id FK
+    uuid task_id FK
+    uuid timesheet_id FK
+    string description
+    datetime started_at
+    datetime ended_at "null while timer runs"
+    int duration_minutes
+    bool is_billable
+  }
+  timesheets {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    datetime week_start "Monday in company timezone, UK with tenant_id and membership_id"
+    enum status "DRAFT SUBMITTED APPROVED REJECTED"
+    int total_minutes
+    int billable_minutes
+    datetime submitted_at
+    uuid decided_by_id
+    datetime decided_at
+    string rejection_reason
+  }
+```
+
+Task `actual_hours` is computed from that task's time entries.
+
 ## 6. Index strategy
 
 Every tenant table's secondary indexes start with `tenant_id`, matching the RLS predicate and the
@@ -606,33 +804,37 @@ dominant query shape, e.g.:
 | `notifications` | `(tenant_id, recipient_id, read_at, created_at)` |
 | `audit_logs` | `(tenant_id, created_at)`; `(tenant_id, entity_type, entity_id)` |
 | `outbox_events` | `(status, available_at)` dispatcher (cross-tenant, system context); `(tenant_id, created_at)` |
+| `quotations` | unique `(tenant_id, number)`; `(tenant_id, status)`; `(tenant_id, client_id)` |
+| `time_entries` | `(tenant_id, membership_id, started_at)` my time; `(tenant_id, project_id, started_at)` reports; `(tenant_id, task_id)` actual hours |
+| `timesheets` | unique `(tenant_id, membership_id, week_start)`; `(tenant_id, status)` approvals |
+| `external_links` | unique `(tenant_id, provider, external_type, external_id, entity_type, entity_id)`; `(tenant_id, entity_type, entity_id)` |
+| `payment_orders` | unique `(tenant_id, gateway, gateway_order_id)`; `(tenant_id, invoice_id)` |
+| `inbound_webhook_events` | unique `(tenant_id, provider, event_id)`; `(tenant_id, received_at)` |
 
 ## 7. Planned tables (later phases — not in the schema yet)
 
-All planned tables are tenant-scoped (`tenant_id` + RLS) unless stated otherwise.
+All planned tables are tenant-scoped (`tenant_id` + RLS) unless stated otherwise. Tables that were
+planned earlier and are now implemented: `quotations`, `quotation_items`, `payment_orders`,
+`time_entries`, `timesheets`, `releases`, `client_portal_access` (replaces the planned
+`client_portal_users`), `external_links` (replaces the planned `integration_entity_links`),
+`inbound_webhook_events`, `share_links`, `repository_links`.
 
 | Table | Phase | Key columns |
 |---|---|---|
-| `quotations` | P3 | id, tenant_id, number (UK per tenant), client_id / lead_id, project_id, status (DRAFT, SENT, ACCEPTED, REJECTED, EXPIRED, CONVERTED), issue_date, valid_until, tax_mode, subtotal, tax_total, total, currency, converted_invoice_id, terms |
-| `quotation_items` | P3 | id, tenant_id, quotation_id, description, hsn_sac, quantity, unit_price, discount_percent, tax_rate, totals, position |
-| `credit_notes` | P3 | id, tenant_id, number, invoice_id, reason, taxable_amount, cgst/sgst/igst, total, issued_at |
-| `recurring_invoice_schedules` | P3 | id, tenant_id, client_id, project_id, template (json lines), frequency (MONTHLY/QUARTERLY/YEARLY), next_run_on, end_on, auto_issue, is_active |
-| `payment_gateway_accounts` | P3 | id, tenant_id, gateway (RAZORPAY/CASHFREE/STRIPE), mode (test/live), key_id, credentials_enc, webhook_secret_enc, is_active |
-| `payment_orders` | P3 | id, tenant_id, invoice_id, gateway, gateway_order_id (UK), amount, currency, status, idempotency_key |
-| `time_entries` | P4 | id, tenant_id, membership_id, project_id, task_id, started_at, ended_at, minutes, billable, notes, timesheet_id |
-| `timesheets` | P4 | id, tenant_id, membership_id, period_start, period_end, status (DRAFT/SUBMITTED/APPROVED/REJECTED), approved_by_id |
-| `attendance` | P4 | id, tenant_id, membership_id, date, check_in_at, check_out_at, status, source |
-| `leave_requests` | P4 | id, tenant_id, membership_id, type, start_date, end_date, days, reason, status, approver_id |
-| `folders` | P5 | id, tenant_id, parent_id, name, project_id / client_id, visibility |
-| `documents` | P5 | id, tenant_id, folder_id, name, mime_type, size_bytes, current_version_id, project_id, client_id, client_visible |
-| `document_versions` | P5 | id, tenant_id, document_id, version, object_key (`tenants/{tenant_id}/…`), sha256, size_bytes, uploaded_by_id, scan_status |
-| `releases` | P4 | id, tenant_id, project_id, name/version, status, planned_date, released_at, notes |
-| `deployments` | P4 | id, tenant_id, project_id, release_id, environment, status, commit_sha, deployed_at, source (manual/github) |
-| `integration_entity_links` | P6 | id, tenant_id, connection_id, provider, external_type, external_id, local_type, local_id, external_updated_at, local_updated_at, hash; UK (connection_id, external_type, external_id) |
+| `credit_notes` | P3 remainder | id, tenant_id, number, invoice_id, reason, taxable_amount, cgst/sgst/igst, total, issued_at |
+| `recurring_invoice_schedules` | P3 remainder | id, tenant_id, client_id, project_id, template (json lines), frequency (MONTHLY/QUARTERLY/YEARLY), next_run_on, end_on, auto_issue, is_active |
+| `payment_gateway_accounts` | P3 remainder | Dedicated per-gateway account table if multiple gateways per company are needed (Razorpay keys currently live encrypted in `integration_connections`) |
+| `attendance` | P4 remainder | id, tenant_id, membership_id, date, check_in_at, check_out_at, status, source |
+| `leave_requests` | P4 remainder | id, tenant_id, membership_id, type, start_date, end_date, days, reason, status, approver_id |
+| `deployments` | P4 remainder | id, tenant_id, project_id, release_id, environment, status, commit_sha, deployed_at, source (Splec never triggers deployments; records only) |
+| `workflows`, `workflow_statuses`, `workflow_transitions` | P4 remainder | Configurable per-project task workflows (see ADR 0006) |
+| `folders` | P5 remainder | id, tenant_id, parent_id, name, project_id / client_id, visibility |
+| `documents` | P5 remainder | id, tenant_id, folder_id, name, mime_type, size_bytes, current_version_id, project_id, client_id, client_visible |
+| `document_versions` | P5 remainder | id, tenant_id, document_id, version, object_key (`tenants/{tenant_id}/…`), sha256, size_bytes, uploaded_by_id, scan_status |
+| `client_feedback` | P5 remainder | id, tenant_id, client_id, project_id, rating (CSAT), comment, submitted_by_membership_id |
 | `integration_sync_runs` | P6 | id, tenant_id, connection_id, cursor, started_at, finished_at, status, stats (json), error |
 | `api_keys` | P6 | id, tenant_id, name, prefix, key_hash, permissions (text[]), last_used_at, expires_at, revoked_at, created_by_id |
 | `automation_rules` | P7 | id, tenant_id, name, trigger_event, conditions (json), actions (json), is_active, last_run_at, created_by_id |
 | `ai_conversations` | P7 | id, tenant_id, membership_id, title, messages (json: prompts, tool calls, citations), model, token_usage, created_at |
-| `client_portal_users` | P5 | id, tenant_id, client_id, client_contact_id, user_id (global identity), status, last_login_at |
 | `saas_invoices` | P8 | **global (platform)**: id, tenant_id (not RLS-scoped, platform-owned), subscription_id, number, period_start, period_end, amount, tax, currency, status, provider_invoice_id, paid_at |
 | `usage_counters` | P8 | id, tenant_id, metric (employees, projects, storage_bytes, api_calls), period, value |

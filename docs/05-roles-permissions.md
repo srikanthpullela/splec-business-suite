@@ -17,7 +17,7 @@ flowchart LR
 
 | Concept | Implementation |
 |---|---|
-| Permission | A string key `<resource>.<action>` from `PERMISSION_GROUPS` (59 keys in 13 groups). Unknown keys are rejected (`isPermissionKey`). |
+| Permission | A string key `<resource>.<action>` from `PERMISSION_GROUPS` (70 keys in 15 groups). Unknown keys are rejected (`isPermissionKey`). |
 | Role | `roles` row per tenant: `key`, `name`, `is_system`, `permissions text[]`. Unique `(tenant_id, key)`. |
 | Membership | Exactly one role per membership (`memberships.role_id`). A user can hold different roles in different companies. |
 | System roles | 8 templates seeded for every new company: `owner`, `admin`, `project_manager`, `team_lead`, `employee`, `finance_manager`, `sales_manager`, `client`. |
@@ -26,9 +26,25 @@ flowchart LR
 
 ### Enforcement points
 
-1. **API route guard** — `@RequirePermissions('invoices.issue')` on each controller method;
-   `PermissionsGuard` returns `403 FORBIDDEN` (`code: "MISSING_PERMISSION"`) when absent. Multiple
-   keys on one route mean "any of" (`hasAnyPermission`), used for view_all / view_assigned pairs.
+1. **API route guard** — every controller method is classified by decorators from
+   `apps/api/src/core/auth/auth.decorators.ts`:
+   - `@RequirePermissions(a, b)` — requires **all** listed keys (e.g. converting a quotation to an
+     invoice needs `quotations.send` **and** `invoices.create`);
+   - `@RequireAnyPermission(a, b)` — requires **at least one** key (used for `view_all` /
+     `view_assigned` pairs and `time.track` / `time.view_all`);
+   - `@Public()` — no authentication (auth flows, health, `/public/*` share links, `/webhooks/*`
+     provider callbacks, invitation tokens);
+   - `@PlatformAdminOnly()` — platform super admin;
+   - `@AllowNoTenant()` — authenticated user without an active company (own account only).
+
+   A missing permission returns `403`. The **route-permission regression test**
+   (`apps/api/test/route-permissions.e2e-spec.ts`) enumerates every route at boot and fails if a
+   route is neither public, platform-only nor permission-gated, unless it is on a short, reviewed
+   member-level allow-list (own session/account, own notifications, permission-filtered search,
+   plan catalogue). A route without a permission is reachable by **any** member — including
+   portal-only client users — so new member-level routes need an explicit review. The test also
+   asserts that public routes are limited to `/auth/*`, `/health`, `/public/*`, `/webhooks/*`
+   and `/invitations/token/*`.
 2. **Service/row rules** — visibility and ownership rules that depend on data (below).
 3. **Web UI** — navigation items, buttons and routes are hidden/disabled with `useCan(...)` built on
    the same keys. **UI checks are convenience only**; the API is authoritative.
@@ -80,20 +96,39 @@ Rules:
   or reported). Comments require `tasks.comment` + task visibility.
 - Finance and sales roles get `projects.view_all` read-only access for context (invoice/project
   linking) without task access.
+- Sprints, releases, burndown and velocity follow the same project visibility (reads need a
+  `tasks.view_*` key; writes need `sprints.manage` / `releases.manage` on a visible project).
 - Search, dashboard widgets and (Planned) AI assistant tools apply the same visibility rules.
+
+### Time tracking rules
+
+| Permission | Effect |
+|---|---|
+| `time.track` | Track, edit and delete **own** time entries, run the timer, submit own weekly timesheet, see own reports. |
+| `time.view_all` | See everyone's entries, timesheets and reports. Cost and billable **amounts** are additionally gated by rate visibility. |
+| `time.approve` | Approve / reject / reopen timesheets of people on projects the approver manages or leads, or of their direct reports; with `time.view_all`, of everyone. Nobody decides their own timesheet except the company owner. |
+
+### Quotations
+
+`quotations.view|create|update|delete` cover drafts; `quotations.send` covers sending, share links,
+recording a client's decision and conversion. Conversion also requires the target module's create
+permission (`invoices.create` or `projects.create`).
 
 ## 5. System roles at a glance
 
 | Role | Key | Intended for | # permissions |
 |---|---|---|---|
-| Company Owner | `owner` | Founder; full access incl. subscription & billing | 58 (all except `portal.access`) |
-| Company Admin | `admin` | Operations admin; everything except `subscription.manage` | 57 |
-| Project Manager | `project_manager` | Runs assigned projects, milestones, tasks | 16 |
-| Team Lead | `team_lead` | Coordinates tasks on assigned projects | 9 |
-| Employee | `employee` | Works on own tasks | 8 |
-| Finance Manager | `finance_manager` | Invoices, payments, expenses, financial reports | 22 |
-| Sales Manager | `sales_manager` | Pipeline, leads, clients | 15 |
+| Company Owner | `owner` | Founder; full access incl. subscription & billing | 69 (all except `portal.access`) |
+| Company Admin | `admin` | Operations admin; everything except `subscription.manage` | 68 |
+| Project Manager | `project_manager` | Runs assigned projects, milestones, tasks, sprints and releases; approves time; manages portal visibility | 23 |
+| Team Lead | `team_lead` | Coordinates tasks, sprints and releases on assigned projects; approves time | 13 |
+| Employee | `employee` | Works on own tasks; tracks own time | 9 |
+| Finance Manager | `finance_manager` | Quotations, invoices, payments, expenses, financial reports; sees all time for billing | 28 |
+| Sales Manager | `sales_manager` | Pipeline, leads, clients, quotations | 20 |
 | Client | `client` | External customer — portal only | 1 |
+
+When permissions are added to the catalog, a migration back-fills the **system roles of existing
+companies** with the new template keys (done for the Phase 3–5 keys); custom roles are unchanged.
 
 ## 6. Full permission matrix
 
@@ -144,6 +179,18 @@ the **Roles & Permissions** screen shows the live matrix.
 | `tasks.update` | Edit tasks & change status | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | — |
 | `tasks.delete` | Delete tasks | ✅ | ✅ | ✅ | — | — | — | — | — |
 | `tasks.comment` | Comment on tasks | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | — |
+| `sprints.manage` | Plan, start & complete sprints | ✅ | ✅ | ✅ | ✅ | — | — | — | — |
+| `releases.manage` | Manage releases | ✅ | ✅ | ✅ | ✅ | — | — | — | — |
+| **Time Tracking** | |  |  |  |  |  |  |  |  |
+| `time.track` | Track own time & submit timesheets | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | — |
+| `time.view_all` | View everyone’s time entries & reports | ✅ | ✅ | ✅ | — | — | ✅ | — | — |
+| `time.approve` | Approve or reject timesheets | ✅ | ✅ | ✅ | ✅ | — | — | — | — |
+| **Quotations & Proposals** | |  |  |  |  |  |  |  |  |
+| `quotations.view` | View quotations | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | — |
+| `quotations.create` | Create quotations | ✅ | ✅ | — | — | — | ✅ | ✅ | — |
+| `quotations.update` | Edit draft quotations | ✅ | ✅ | — | — | — | ✅ | ✅ | — |
+| `quotations.delete` | Delete draft quotations | ✅ | ✅ | — | — | — | ✅ | ✅ | — |
+| `quotations.send` | Send, share & convert quotations | ✅ | ✅ | — | — | — | ✅ | ✅ | — |
 | **Finance** | |  |  |  |  |  |  |  |  |
 | `invoices.view` | View invoices | ✅ | ✅ | — | — | — | ✅ | ✅ | — |
 | `invoices.create` | Create draft invoices | ✅ | ✅ | — | — | — | ✅ | — | — |
@@ -175,17 +222,21 @@ the **Roles & Permissions** screen shows the live matrix.
 | `ai.use` | Use the AI business assistant | ✅ | ✅ | ✅ | — | — | — | ✅ | — |
 | **Client Portal** | |  |  |  |  |  |  |  |  |
 | `portal.access` | Access the client portal | — | — | — | — | — | — | — | ✅ |
+| `portal.manage` | Invite clients to the portal & manage what they see | ✅ | ✅ | ✅ | — | — | — | — | — |
 
-Totals: Company Owner 58, Company Admin 57, Project Manager 16, Team Lead 9, Employee 8, Finance Manager 22, Sales Manager 15, Client 1 (of 59)
+Totals: Company Owner 69, Company Admin 68, Project Manager 23, Team Lead 13, Employee 9, Finance Manager 28, Sales Manager 20, Client 1 (of 70)
 
 Notes:
 
 - `employees.export`, `projects.export`, `reports.export`, `invoices.export`, `leads.export`,
   `clients.export` guard export endpoints, which are **Planned** (P7/P8); the keys exist now so
   roles don't need migrating later.
-- `ai.use` (AI assistant) is Planned P7; `portal.access` (client portal) is Planned P5.
-- `payments.refund` guards refund recording (Planned P3 with gateways); manual refunds are recorded
-  as payment status `REFUNDED`.
+- `ai.use` (AI assistant) is Planned P7.
+- `payments.refund` guards **recording** a refund against a payment (`POST /payments/:id/refund`,
+  status `REFUNDED`, event `payment.refunded`). Refunds are not pushed to a gateway via API yet (Planned).
+- Online pay links need `invoices.view` **and** one of `payments.record` / `invoices.issue`.
+- `portal.manage` — invite/revoke client portal users and choose what each client sees
+  (client-visible projects/tasks, replies to portal comments).
 
 ## 7. Platform Super Admin (separate from tenant RBAC)
 
@@ -198,6 +249,7 @@ membership, and is checked by a dedicated `PlatformAdminGuard` on `/api/v1/platf
 | List tenants with metadata (name, slug, status, plan, created, owner email) and **aggregate counts** (members, projects, invoices) | MVP |
 | Change tenant status (ACTIVE / SUSPENDED / CANCELLED) | MVP |
 | Edit plans (price, limits, highlights, visibility) | MVP |
+| Platform audit log viewer (`GET /platform/audit-logs`) | MVP |
 | Extend trials / change a tenant's plan | Planned P8 |
 | Impersonation ("view as") | **Not planned by default**; if ever added: explicit tenant consent, time-boxed, read-only, banner shown, fully audited |
 
@@ -207,16 +259,26 @@ endpoints return metadata and counts only. A super admin who is also a member of
 that tenant with only their membership's role. All platform mutations are written to
 `platform_audit_logs`.
 
-## 8. Client role (portal only)
+## 8. Client role (portal only) — MVP
 
-- The `client` system role has exactly `portal.access`. It grants **no** access to the internal
-  app: the internal navigation, `/api/v1/*` internal endpoints and the dashboard all require other
-  keys.
-- The client portal (Planned P5) uses separate `/api/v1/portal/*` endpoints guarded by
-  `portal.access`, scoped to the client record linked to the portal user (`client_portal_users`),
-  and shows only projects with `client_portal_visible = true`, non-internal comments
-  (`task_comments.is_internal = false`), issued invoices and shared documents.
-- Until P5 ships, inviting someone with the `client` role is disabled in the UI.
+- The `client` system role has exactly `portal.access`. A client user is a normal global `users`
+  identity with a `memberships` row (role `client`) **plus** a `client_portal_access` row linking
+  that membership to exactly one `clients` record. Staff with `portal.manage` invite them from the
+  client page or *Settings → Client Portal* (`invitations.client_id` carries the client).
+- It grants **no** access to the internal app: internal endpoints require staff permissions, the
+  member-level allow-list exposes only the caller's own account/notifications, search is
+  permission-filtered, and staff pickers (`GET /employees/options`) require a staff permission. The
+  SPA sends portal-only users to `/portal`.
+- `/api/v1/portal/*` endpoints require `portal.access` and resolve the caller's client from
+  `client_portal_access` inside the tenant transaction; every query is scoped to **tenant + client**
+  and anything outside that scope is `404`. Responses are allow-listed, client-safe DTOs.
+- Clients see only projects with `client_portal_visible = true`, tasks with `client_visible = true`,
+  non-internal comments (`task_comments.is_internal = false`), and their own issued invoices,
+  payments and quotations. They can pay via a pay link, accept/decline quotations, comment, and raise
+  support requests (created as `SUPPORT` tasks).
+- Notifications: client users receive only client-safe notifications; a guard removes any staff
+  notification that would otherwise be addressed to a client user.
+- Client users don't consume paid seats and are excluded from the employee directory.
 
 ## 9. Regenerating the matrix
 

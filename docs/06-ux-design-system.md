@@ -106,44 +106,47 @@ link to the integrations marketplace if a connector alternative is planned). No 
 
 | Group | Item | Route | Required permission (any of) | Status |
 |---|---|---|---|---|
-| Overview | Dashboard | `/` | `dashboard.view` | MVP |
-| Business | CRM (pipeline) | `/crm` | `leads.view` | MVP |
-| | Leads (list) | `/crm/leads` | `leads.view` | MVP |
-| | Clients | `/clients` | `clients.view` | MVP |
-| | Proposals | `/proposals` | `leads.view` | Soon (P3) |
-| | Projects | `/projects` | `projects.view_all`, `projects.view_assigned` | MVP |
-| Project Delivery | Tasks | `/tasks` | `tasks.view_all`, `tasks.view_assigned` | MVP |
-| | Tickets | `/tickets` | `tasks.view_all`, `tasks.view_assigned` | Soon (P5) |
-| | Backlogs | `/backlog` | `tasks.view_all`, `tasks.view_assigned` | Soon (P2 remainder) |
-| | Sprints | `/sprints` | `tasks.view_all` | Soon (P4) |
-| | Milestones | `/milestones` | `projects.view_all`, `projects.view_assigned` | MVP (per project) / list Soon |
-| | Releases | `/releases` | `projects.view_all`, `projects.view_assigned` | Soon (P4) |
-| People | Employees | `/employees` | `employees.view` | MVP |
-| | Departments | `/departments` | `employees.view` | MVP |
-| | Attendance | `/attendance` | `employees.view` | Soon (P4) |
-| | Leave | `/leave` | `employees.view` | Soon (P4) |
-| | Time Tracking | `/time` | `tasks.view_all`, `tasks.view_assigned` | Soon (P4) |
-| Finance | Quotations | `/quotations` | `invoices.view` | Soon (P3) |
-| | Invoices | `/invoices` | `invoices.view` | MVP |
-| | Payments | `/payments` | `payments.view` | MVP (manual) |
-| | Expenses | `/expenses` | `expenses.view` | MVP |
-| | Financial Reports | `/finance/reports` | `finance.reports` | Soon (P3) |
-| Resources | Documents | `/documents` | `projects.view_all`, `projects.view_assigned` | Soon (P5) |
-| | Assets | `/assets` | `company.view` | Soon |
-| | Subscriptions (vendor/SaaS spend) | `/resources/subscriptions` | `expenses.view` | Soon |
-| Integrations | Marketplace | `/integrations` | `integrations.view` | MVP |
-| | Connected Apps | `/integrations/connected` | `integrations.view` | MVP (lists connections) |
-| | API Management | `/integrations/api` | `integrations.manage` | Soon (P6) |
-| | Webhooks | `/integrations/webhooks` | `webhooks.manage` | MVP |
-| Insights | Analytics | `/analytics` | `reports.view` | Soon (P7) |
-| | Reports | `/reports` | `reports.view` | Soon (P7) |
-| | AI Assistant | `/ai` | `ai.use` | Soon (P7) |
-| Administration | Company Settings | `/settings/company` | `company.view` | MVP |
-| | Roles & Permissions | `/settings/roles` | `roles.view` | MVP |
-| | Subscription | `/settings/subscription` | `subscription.view` | MVP |
-| | Audit Logs | `/settings/audit` | `audit.view` | MVP |
+| Overview | Dashboard | `/dashboard` | `dashboard.view` | Live |
+| Business | CRM (overview & pipeline) | `/crm` | `leads.view`, `clients.view` | Live |
+| | Leads | `/crm/leads` | `leads.view` | Live |
+| | Clients | `/crm/clients` | `clients.view` | Live |
+| | Proposals | `/crm/proposals` | `quotations.view` | Live (quotations, sales view) |
+| | Projects | `/projects` | `projects.view_all`, `projects.view_assigned` | Live |
+| Project Delivery | Tasks | `/tasks` | `tasks.view_all`, `tasks.view_assigned` | Live |
+| | Tickets | `/tickets` | `tasks.view_all`, `tasks.view_assigned` | Live (`SUPPORT` tasks, incl. portal requests) |
+| | Backlogs | `/backlog` | `tasks.view_all`, `tasks.view_assigned` | Live |
+| | Sprints | `/sprints` | `tasks.view_all`, `tasks.view_assigned` | Live |
+| | Milestones | `/milestones` | `projects.view_all`, `projects.view_assigned` | Live |
+| | Releases | `/releases` | `tasks.view_all`, `tasks.view_assigned` | Live |
+| People | Employees | `/people/employees` | `employees.view` | Live |
+| | Departments | `/people/departments` | `employees.view` | Live |
+| | Attendance | `/soon/attendance` | `employees.view` | Soon (P4) |
+| | Leave | `/soon/leave` | `employees.view` | Soon (P4) |
+| | Time Tracking | `/time` | `time.track`, `time.view_all`, `time.approve` | Live |
+| Finance | Quotations | `/finance/quotations` | `quotations.view` | Live |
+| | Invoices | `/finance/invoices` | `invoices.view` | Live |
+| | Payments | `/finance/payments` | `payments.view` | Live |
+| | Expenses | `/finance/expenses` | `expenses.view` | Live |
+| | Financial Reports | `/finance/reports` | `finance.reports` | Live |
+| Resources | Documents | `/soon/documents` | — | Soon (P5) |
+| | Assets | `/soon/assets` | — | Soon (P8) |
+| | Subscriptions (vendor/SaaS spend) | `/soon/subscriptions` | `expenses.view` | Soon |
+| Integrations | Integration Marketplace | `/integrations` | `integrations.view` | Live (Available / **Beta** / Soon badges) |
+| | Connected Applications | `/integrations/connected` | `integrations.view` | Live — links to `/integrations/github`, `/integrations/jira`, `/integrations/razorpay` setup pages |
+| | API Management | `/soon/api` | `integrations.manage` | Soon (P6) |
+| | Webhooks | `/integrations/webhooks` | `webhooks.manage` | Live |
+| Insights | Analytics | `/soon/analytics` | `reports.view` | Soon (P7) |
+| | Reports | `/soon/reports` | `reports.view` | Soon (P7) |
+| | AI Assistant | `/soon/ai-assistant` | `ai.use` | Soon (P7) |
+| Administration | Company Settings | `/settings/company` | `company.view` | Live |
+| | Roles and Permissions | `/settings/roles` | `roles.view` | Live |
+| | Subscription | `/settings/subscription` | `subscription.view` | Live |
+| | Audit Logs | `/settings/audit-logs` | `audit.view` | Live |
+| | Client Portal (settings) | `/settings/client-portal` | `portal.manage` | Live |
 
-Platform admins additionally see a **Platform** entry (`/platform`) in the avatar menu.
+Source of truth: `apps/web/src/app/navigation.ts`. Platform admins additionally see a **Platform**
+group (`/platform`, `/platform/tenants`, `/platform/plans`). Portal-only client users never see
+this sidebar — they are routed to the separate client portal (§4.5).
 
 Collapsed sidebar = 64-px icon rail with tooltips; state persisted per device. Active item uses
 `--primary` text + 3-px left indicator + `aria-current="page"`.
@@ -176,6 +179,51 @@ locally per tenant. Full keyboard support; results announced to screen readers.
 | Error | Inline `ErrorState` with message from `ApiErrorBody.message`, a Retry button and the `requestId` (copyable) for support; 403 shows "You don't have access" with the required permission name; 404 shows "Not found or no access" (never confirms existence across tenants) |
 | Optimistic | Kanban moves and notification reads update optimistically and roll back with a toast on failure |
 | Offline | Banner "You're offline — changes can't be saved"; mutations disabled (no offline queue in MVP) |
+
+### 4.5 Client portal UX
+
+The client portal is a **separate, simpler shell** at `/portal/*` for users whose only permission is
+`portal.access` (the router sends them there after sign-in). It shares the design tokens and
+components but not the staff navigation.
+
+```text
+┌──────────────────────────────────────────────────────────────────────┐
+│ [Company logo] Company name · for <Client name>      [🔔] [Avatar ▾] │
+│ Overview · Projects · Quotes · Invoices · Support                    │
+├──────────────────────────────────────────────────────────────────────┤
+│ Overview: what needs attention (quotes to review, invoices due),     │
+│ recent client-safe activity, project progress cards                  │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+| Screen | Route | Content |
+|---|---|---|
+| Overview | `/portal` | What needs attention (quotes awaiting a decision, unpaid invoices with **Pay now**), client-safe activity feed, project progress |
+| Projects | `/portal/projects`, `/portal/projects/:id` | Only projects shared with the client: status, progress, milestones, client-visible deliverables |
+| Task / deliverable | drawer in project detail (`/portal/tasks/:id` deep-links to it) | Client-visible task with the client conversation (non-internal comments only) and a comment box |
+| Quotes | `/portal/quotes`, `/portal/quotes/:id` | Shown when the client has quotations: sent quotations, PDF download, **Accept** / **Decline** |
+| Invoices | `/portal/invoices`, `/portal/invoices/:id` | Own issued invoices, PDF, payment history and receipts, **Pay now** (Razorpay pay link, Beta) or offline payment instructions |
+| Support | `/portal/support` | Raise a request (title, description, priority) → `SUPPORT` task for the team; track status and reply |
+| Account | `/portal/account` | Profile, password, MFA |
+
+Principles: plain language (no internal jargon like task keys or statuses beyond simple labels),
+nothing internal ever rendered (internal comments, team members' details, other clients), every
+action confirms what the company will see. Staff who open `/portal` see a banner explaining that
+this is the client view. Unknown or out-of-scope ids show a friendly "not found" page.
+
+Staff-side portal controls: *Portal users* panel on the client page (invite, resend, revoke),
+*Settings → Client Portal* (which projects/tasks are shared per client), a **Client visible**
+toggle and client conversation tab in the task drawer.
+
+### 4.6 Public pages (no sign-in)
+
+| Page | Route | Content |
+|---|---|---|
+| Quotation | `/q/:token` | Company-branded quotation view, PDF download, Accept (typed name) / Decline (reason). Expired or revoked links show a clear message asking the sender for an updated quotation |
+| Pay invoice | `/pay/:token` | Invoice summary and balance due, **Pay** via Razorpay hosted Checkout (UPI, cards, net banking); success / failure states; falls back to offline payment instructions when online payment isn't available |
+
+Both are standalone pages (no app chrome), work on mobile, never show internal data, and are
+throttled server-side.
 
 ## 5. Accessibility (target WCAG 2.2 AA)
 
@@ -236,7 +284,16 @@ locally per tenant. Full keyboard support; results announced to screen readers.
 | Audit logs | `/settings/audit` | Filterable table (actor, action, entity, date range); row expands to show `changes` diff, IP, request ID |
 | Notifications | `/notifications` | List with unread styling, filters, mark read |
 | Platform admin | `/platform` | Overview KPIs (tenants by status, signups); Tenants table (metadata + counts, status change with confirm); Plans editor |
-| Accept invitation | `/invite/:token` | Shows company, inviter, role; existing user → sign in & accept; new user → set name + password |
+| Quotations / Proposals | `/finance/quotations`, `/crm/proposals` | Stats strip (open value, win rate); table with number (`QT/2026-27/0001`), version, client, total, valid until, status (Draft / Sent / Accepted / Rejected / Expired / Converted) |
+| Quotation editor & detail | `/finance/quotations/new`, `/:id`, `/:id/edit` | Same line-item/GST editor as invoices plus introduction, payment terms, delivery timeline; detail actions: Send (email + PDF), Copy / Revoke link, Record decision, Revise (v2), Convert to invoice / project, Download PDF |
+| Sprints | `/sprints`, `/sprints/:id` | Sprint list per project; detail with scope planning from the backlog, sprint board, burndown/burnup chart, Start (commits points) and Complete (carry-over dialog: next sprint or backlog); project velocity chart |
+| Releases | `/releases`, `/releases/:id` | Release list with progress; detail with scope, candidates picker, generated changelog grouped by type, **Release** action (warns when tasks are not done) |
+| Time Tracking | `/time` + topbar timer | Timer widget (start/stop, switch task); tabs: Entries (manual, billable toggle), Timesheet (week grid, Submit), Approvals (approve / reject with reason / reopen), Reports (by project/member/task/client; amounts only with rate access; utilization labelled as an indicator) |
+| Integrations: GitHub / Jira / Razorpay | `/integrations/github`, `/jira`, `/razorpay` | Beta badge; token/key form with a link to the provider's docs; status (masked identifiers, last webhook / last sync / last error); GitHub repo linking per project; Jira project picker + import history + Sync; Razorpay mode, webhook URL to paste, orders with Refresh |
+| Client Portal settings | `/settings/client-portal` | Clients with portal users and shared projects; per-project and per-task visibility toggles |
+| Client portal | `/portal/*` | See §4.5 |
+| Public quotation / pay pages | `/q/:token`, `/pay/:token` | See §4.6 |
+| Accept invitation | `/invite/:token` | Shows company, inviter, role (for client-portal invites: the client name); existing user → sign in & accept; new user → set name + password |
 | Coming soon | `/soon/:module` | Module description, planned phase, alternatives (e.g. "Connect Jira — coming soon") |
 
 ## 9. Mobile app strategy

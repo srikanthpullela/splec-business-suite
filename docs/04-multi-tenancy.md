@@ -37,7 +37,7 @@ These must always hold; tests and code review enforce them.
 | I5 | All tenant data access happens inside `Db.tenant(ctx, fn)`, which sets `app.current_tenant_id` / `app.current_user_id` transaction-locally before any query. |
 | I6 | Without tenant context, tenant tables return zero rows and reject writes (fail closed). |
 | I7 | Every client-supplied foreign ID is resolved through the tenant-scoped transaction before use. |
-| I8 | System context is used only by the outbox dispatcher, platform-admin aggregate queries, and invitation-token lookup; every use is audited and never returns another tenant's business records to a tenant user. |
+| I8 | System context is used only for a fixed set of labelled lookups — outbox dispatcher, platform-admin aggregates, invitation-token / share-link / pay-link lookups by token hash, provider-webhook and connector connection resolution, scheduled per-tenant sweeps (see §5); each call carries a reason label, and none returns another tenant's business records to a tenant user. |
 | I9 | Secondary indexes on tenant tables start with `tenant_id`; uniqueness for business keys is per tenant (e.g. `(tenant_id, number)`). |
 | I10 | Files, caches, search indexes and external connections are tenant-prefixed / tenant-keyed. |
 
@@ -128,6 +128,9 @@ sequenceDiagram
 | Outbox dispatcher | Claims pending events across tenants (`FOR UPDATE SKIP LOCKED`). | After claiming, each event is processed in a **tenant** transaction for `event.tenant_id`; consumers never use system context. |
 | Platform admin (`/platform/*`) | Tenant list with aggregate counts (members, projects, invoices count), plan management. | Returns tenant metadata and counts only — never business records; super admin check; `platform_audit_logs` entry per call that mutates, and for sensitive reads. |
 | Invitation token lookup | `GET /invitations/token/:token` is called before the invitee has a tenant context. | Lookup is by SHA-256 hash of the token only; returns minimal info (company name, inviter name, email, role name); accept runs in a tenant transaction for the invitation's tenant. |
+| Public share / pay links | `GET /public/quotes/:token`, `/public/pay/:token` arrive without a session. | Lookup by SHA-256 hash of the token only (`share_links`); revoked/expired → 404; all further work runs in a tenant transaction for the link's tenant and only for the linked quotation/invoice. |
+| Provider webhooks & connectors | `POST /webhooks/razorpay/:connectionId`, `POST /webhooks/github/:repositoryLinkId`, and connector jobs resolving a connection's tenant. | Resolve only the connection / repository link row; the signature is verified with that tenant's secret **before** processing, which then runs in the tenant's transaction. |
+| Scheduled sweeps | e.g. invoice overdue sweep. | Iterates tenants, does each tenant's work in its own tenant transaction. |
 | Registration / create company | Creating a new tenant + its first rows. | Runs as tenant context of the **new** tenant id once the `tenants` row exists (no system context needed for seeding). |
 | Migrations / seed | Run by the deployment pipeline with the migration role. | Not available to request handlers. |
 
@@ -176,9 +179,14 @@ rejects cross-tenant references.
 
 - `integration_connections`, `webhook_endpoints` are tenant tables (RLS).
 - OAuth `state` is bound to `{tenantId, userId, connectorKey, nonce}` and verified on callback.
-- Inbound webhooks (Planned) are routed by an opaque per-connection URL token
-  (`/api/v1/integrations/hooks/:connectionToken`) → resolve connection → process in that tenant's
+- Inbound webhooks (Razorpay, GitHub — Beta) are routed by the connection / repository-link id in
+  the path (`/api/v1/webhooks/razorpay/:connectionId`, `/api/v1/webhooks/github/:repositoryLinkId`)
+  → resolve that row → verify the signature with that tenant's secret → process in that tenant's
   context. Provider payloads are never trusted to name the tenant.
+- Synced data is linked through `external_links` (tenant-scoped, RLS), so an external id can only
+  ever resolve to the same tenant's entity.
+- Client portal users are tenant members (role `client`) additionally scoped to one client via
+  `client_portal_access`; portal queries filter by tenant (RLS) **and** client.
 - Credentials encrypted with AES-256-GCM; never returned by the API.
 
 ## 10. Caching & search

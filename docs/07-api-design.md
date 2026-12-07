@@ -26,7 +26,8 @@
 | `Authorization: Bearer <accessToken>` | All non-public endpoints. JWT HS256, 15 min, claims `sub` (userId), `tid` (tenantId), `mid` (membershipId), `iat`, `exp`, `jti`. |
 | Cookie `splec_rt` | Opaque refresh token; `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age=30d`. Sent automatically only to `/api/v1/auth/*`. |
 | `X-Splec-CSRF: 1` | **Required** on `POST /auth/refresh` and `POST /auth/logout` (custom header can't be sent cross-site without a CORS preflight, which strict CORS rejects). Missing → `403 CSRF`. |
-| `Idempotency-Key: <uuid>` | **Planned (P3)** on payment-creating endpoints (gateway orders, manual payment recording). Same key + same body within 24 h returns the original response; same key + different body → `409 IDEMPOTENCY_KEY_REUSED`. |
+| `Idempotency-Key: <uuid>` | **Planned** on manual payment recording. Online (Razorpay) payments don't need it: recording is idempotent on `payments (tenant_id, gateway, gateway_payment_id)` and order creation reuses a recent `CREATED` order for the same amount. |
+| Share / pay tokens | Public quotation (`/public/quotes/:token`) and invoice pay links (`/public/pay/:token`) carry a 256-bit token in the path; only its SHA-256 hash is stored. Invalid, revoked and expired links all return `404`. |
 
 ### Error body
 
@@ -53,7 +54,8 @@ highlight fields. Every response carries an `X-Request-Id` header matching `requ
 | 402 | `PAYMENT_REQUIRED` (paid SaaS plan changes until online plan billing ships) |
 | 403 | `FORBIDDEN` (missing permission; `details.required` / `details.requiredAny`), `CSRF` (missing `X-Splec-CSRF` on refresh/logout), `NO_ACTIVE_TENANT`, `TENANT_SUSPENDED`, `PLAN_LIMIT` |
 | 404 | `NOT_FOUND` (also returned for other tenants' ids — never 403, to avoid existence leaks) |
-| 409 | `CONFLICT`, `DUPLICATE` (unique constraint), `EMAIL_TAKEN`, module-specific state conflicts |
+| 404 (links) | `LINK_EXPIRED` for expired public quotation/pay links |
+| 409 | `CONFLICT`, `DUPLICATE` (unique constraint), `EMAIL_TAKEN`, `INVOICE_NUMBER_TAKEN`, `QUOTATION_EXPIRED`, `PAYMENT_NOT_REFUNDABLE`, other module-specific state conflicts |
 | 429 | `ACCOUNT_LOCKED` (5 failed logins → 15 min lock) and throttler rejections |
 | 500 | `INTERNAL` (no stack traces or SQL in the body; logged server-side with the request id) |
 
@@ -67,12 +69,21 @@ highlight fields. Every response carries an `X-Request-Id` header matching `requ
 | `POST /auth/resend-verification` | 3 / minute |
 | `POST /auth/refresh` | 30 / minute per IP |
 | Public invitation endpoints | 10 / minute per IP |
+| `GET/POST /public/quotes/:token*` | 20 / minute per IP |
+| `GET /public/pay/:token` · `POST …/order` · `POST …/verify` | 60 · 10 · 20 / minute per IP |
+| Client portal write endpoints (comments, support, pay link, quote response, PDFs) | 30 / minute |
+| Provider webhooks with invalid signatures | Rejected deliveries are counted per endpoint; repeated failures → `429` |
 
 ## 2. Endpoint catalog
 
-Status: **MVP** = implemented now; **Planned (Pn)** = designed only. Permission column lists the
-required key(s) (*any of*); "Auth" = any authenticated user; "Public" = no token;
-"Super admin" = `users.platform_role = SUPER_ADMIN`.
+Status: **MVP** = implemented now; **Beta** = implemented, marked Beta in the product (GitHub,
+Jira, Razorpay); **Planned (Pn)** = designed only.
+
+Permission column notation (matches `apps/api/src/core/auth/auth.decorators.ts`):
+`a` + `b` = **all** required (`@RequirePermissions`); `a` | `b` = **any of** (`@RequireAnyPermission`);
+"Member" = any member of the active company, only for the reviewed allow-list in
+`apps/api/test/route-permissions.e2e-spec.ts`; "Auth (no company)" = `@AllowNoTenant`;
+"Public" = no token; "Super admin" = `users.platform_role = SUPER_ADMIN`.
 
 ### 2.1 Auth & session
 
@@ -83,206 +94,315 @@ required key(s) (*any of*); "Auth" = any authenticated user; "Public" = no token
 | POST | `/auth/mfa/login` | Public (mfaToken) | MVP | `{mfaToken, code}` → tokens |
 | POST | `/auth/refresh` | Cookie + `X-Splec-CSRF` | MVP | Rotates refresh token; reuse of a rotated token revokes the family |
 | POST | `/auth/logout` | Cookie + `X-Splec-CSRF` | MVP | Revokes session, clears cookie |
-| GET | `/auth/me` | Auth | MVP | `AuthSession`: user, tenant, membership, permissions, memberships, subscription |
-| PATCH | `/auth/me` | Auth | MVP | Update own first/last name |
-| POST | `/auth/switch-tenant` | Auth | MVP | `{tenantId}` → new access token for that membership |
+| GET | `/auth/me` | Auth (no company) | MVP | `AuthSession`: user, tenant, membership, permissions, memberships, subscription |
+| PATCH | `/auth/me` | Auth (no company) | MVP | Update own first/last name |
+| POST | `/auth/switch-tenant` | Auth (no company) | MVP | `{tenantId}` → new access token for that membership |
 | POST | `/auth/forgot-password` | Public | MVP | Always `202` (no account enumeration) |
 | POST | `/auth/reset-password` | Public (token) | MVP | Single-use hashed token; revokes all sessions |
 | POST | `/auth/verify-email` | Public (token) | MVP | |
-| POST | `/auth/resend-verification` | Auth | MVP | |
-| POST | `/auth/change-password` | Auth | MVP | Requires current password; revokes other sessions |
-| POST | `/auth/mfa/setup` | Auth | MVP | Returns otpauth URI + QR data URL; secret stored encrypted, not yet enabled |
-| POST | `/auth/mfa/enable` | Auth | MVP | `{code}` confirms setup |
-| POST | `/auth/mfa/disable` | Auth | MVP | `{code}` required |
+| POST | `/auth/resend-verification` | Auth (no company) | MVP | |
+| POST | `/auth/change-password` | Auth (no company) | MVP | Requires current password; revokes other sessions |
+| POST | `/auth/mfa/setup` | Auth (no company) | MVP | Returns otpauth URI + QR data URL; secret stored encrypted, not yet enabled |
+| POST | `/auth/mfa/enable` | Auth (no company) | MVP | `{code}` confirms setup |
+| POST | `/auth/mfa/disable` | Auth (no company) | MVP | `{code}` required |
 | GET | `/auth/config` | Public | MVP | `{demoLoginEnabled, registrationEnabled, emailEnabled}` runtime flags for the web app |
-| POST | `/auth/demo-login` | Public | MVP | Signs in to the seeded demo company (`tenants.is_demo`) — only when `DEMO_LOGIN_ENABLED=true` |
-| POST | `/companies` | Auth (no company required) | MVP | Create an additional company owned by the caller → `{tenantId}`; then `/auth/switch-tenant` |
+| POST | `/auth/demo-login` | Public | MVP | Signs in to the seeded demo company — only when `DEMO_LOGIN_ENABLED=true` |
+| POST | `/companies` | Auth (no company) | MVP | Create an additional company owned by the caller → `{tenantId}`; then `/auth/switch-tenant` |
 | GET | `/auth/sessions` | Auth | Planned (P8) | Active sessions list |
 | DELETE | `/auth/sessions/:id` | Auth | Planned (P8) | Revoke a device |
 | GET | `/auth/sso/:provider` | Public | Planned (P8) | Google/Microsoft SSO |
 
-### 2.2 Company, departments, employees, invitations
+### 2.2 Company, departments, branches, employees, invitations
 
-| Method | Path | Permission | Status |
+| Method | Path | Permission | Status / notes |
 |---|---|---|---|
-| POST | `/companies` | Auth | MVP — create additional company; caller becomes owner |
 | GET | `/company/profile` | `company.view` | MVP |
-| PATCH | `/company/profile` | `company.manage` | MVP |
-| GET | `/departments` | `employees.view`, `departments.manage` | MVP |
+| PATCH | `/company/profile` | `company.manage` | MVP — includes invoice/quote prefixes and next numbers |
+| GET | `/departments` | `employees.view` | MVP |
 | POST | `/departments` | `departments.manage` | MVP |
-| PATCH | `/departments/:id` | `departments.manage` | MVP |
-| DELETE | `/departments/:id` | `departments.manage` | MVP |
-| GET/POST/PATCH/DELETE | `/branches[/:id]` | `departments.manage` | Planned (P2 remainder) |
-| GET | `/employees` | `employees.view` | MVP — filters: `departmentId`, `status`, `roleId`, `q` |
+| PATCH / DELETE | `/departments/:id` | `departments.manage` | MVP |
+| GET | `/branches` | `company.view` | MVP |
+| POST | `/branches` | `departments.manage` | MVP |
+| PATCH / DELETE | `/branches/:id` | `departments.manage` | MVP |
+| GET | `/employees` | `employees.view` | MVP — staff only (client portal users are excluded); filters `departmentId`, `status`, `roleId`, `q` |
+| GET | `/employees/options` | any staff permission (`dashboard.view` \| `employees.view` \| `projects.view_*` \| `tasks.view_*` \| `leads.view` \| `clients.view` \| `time.track`) | MVP — active staff for pickers; never available to portal-only users |
 | GET | `/employees/:membershipId` | `employees.view` | MVP — rates only with `employees.update` |
+| GET | `/employees/:membershipId/workload` | `employees.view` | MVP — assigned open work vs weekly capacity |
 | PATCH | `/employees/:membershipId` | `employees.update` | MVP — profile, department, designation, role (owner protections) |
-| POST | `/employees/:membershipId/deactivate` | `employees.deactivate` | MVP — membership `SUSPENDED`, sessions for tenant invalidated |
+| POST | `/employees/:membershipId/deactivate` | `employees.deactivate` | MVP — membership `SUSPENDED`, effective on next request |
 | POST | `/employees/:membershipId/reactivate` | `employees.deactivate` | MVP |
 | GET | `/employees/export` | `employees.export` | Planned (P8) |
-| GET | `/invitations` | `employees.invite` | MVP |
+| GET | `/invitations` | `employees.view` | MVP |
 | POST | `/invitations` | `employees.invite` | MVP — returns `inviteUrl` once (copyable when SMTP is off) |
 | POST | `/invitations/:id/revoke` | `employees.invite` | MVP |
 | POST | `/invitations/:id/resend` | `employees.invite` | MVP — rotates token |
 | GET | `/invitations/token/:token` | Public | MVP — minimal invite info (system-context lookup by hash) |
-| POST | `/invitations/token/:token/accept` | Public or Auth | MVP — new user sets name/password; existing user must be signed in as the invited email |
+| POST | `/invitations/token/:token/accept` | Public | MVP — new user sets name/password; existing user must be signed in as the invited email. Client-portal invitations also create the `client_portal_access` link |
 
 ### 2.3 Roles
 
 | Method | Path | Permission | Status |
 |---|---|---|---|
 | GET | `/roles` | `roles.view` | MVP |
-| GET | `/roles/permissions` | `roles.view` | MVP — catalog (`PERMISSION_GROUPS`) |
+| GET | `/roles/permissions` | `roles.view` | MVP — catalog (`PERMISSION_GROUPS`, 70 keys) |
 | POST | `/roles` | `roles.manage` | MVP |
 | PATCH | `/roles/:id` | `roles.manage` | MVP — owner role immutable |
 | DELETE | `/roles/:id` | `roles.manage` | MVP — custom & unused only |
 
 ### 2.4 CRM & clients
 
-| Method | Path | Permission | Status |
+| Method | Path | Permission | Status / notes |
 |---|---|---|---|
 | GET | `/pipeline/stages` | `leads.view` | MVP |
-| POST/PATCH/DELETE | `/pipeline/stages[/:id]` | `leads.update` + `company.manage` | Planned (P2 remainder) — custom stages |
+| POST | `/pipeline/stages` | `leads.update` | MVP — custom stages |
+| POST | `/pipeline/stages/reorder` | `leads.update` | MVP |
+| PATCH / DELETE | `/pipeline/stages/:id` | `leads.update` | MVP |
 | GET | `/leads` | `leads.view` | MVP — filters `stageId`, `assignedToId`, `source`, `q` |
+| GET | `/leads/board` | `leads.view` | MVP — stages with their leads (max 200 per stage) |
 | POST | `/leads` | `leads.create` | MVP |
 | GET | `/leads/:id` | `leads.view` | MVP |
 | PATCH | `/leads/:id` | `leads.update` | MVP |
 | DELETE | `/leads/:id` | `leads.delete` | MVP (soft) |
-| POST | `/leads/:id/move` | `leads.update` | MVP — `{stageId, position, lostReason?}`; logs `STAGE_CHANGE` activity |
-| POST | `/leads/:id/convert` | `leads.update` + `clients.create` | MVP — creates client (+ primary contact), marks lead won, links both ways |
-| GET | `/leads/:id/activities` | `leads.view` | MVP |
-| POST | `/leads/:id/activities` | `leads.update` | MVP |
+| POST | `/leads/:id/move` | `leads.update` | MVP — stage/position; logs `STAGE_CHANGE` activity |
+| POST | `/leads/:id/convert` | `leads.update` | MVP — new client or link to existing one; marks lead won |
+| GET | `/leads/:id/duplicates` | `leads.view` | MVP — possible duplicate leads/clients |
+| GET / POST | `/leads/:id/activities` | `leads.view` / `leads.update` | MVP |
+| GET | `/crm/analytics` | `leads.view` | MVP — pipeline/conversion analytics |
 | POST | `/leads/capture` | Public (form key) | Planned (P6) — website form capture |
 | GET | `/clients` | `clients.view` | MVP |
 | POST | `/clients` | `clients.create` | MVP |
 | GET | `/clients/:id` | `clients.view` | MVP |
 | PATCH | `/clients/:id` | `clients.update` | MVP |
-| DELETE | `/clients/:id` | `clients.delete` | MVP (soft; blocked if issued invoices exist) |
-| GET | `/clients/:id/contacts` | `clients.view` | MVP |
-| POST | `/clients/:id/contacts` | `clients.update` | MVP |
-| PATCH/DELETE | `/clients/:id/contacts/:contactId` | `clients.update` | Planned (P2 remainder) |
+| DELETE | `/clients/:id` | `clients.delete` | MVP (soft) |
+| GET / POST | `/clients/:id/contacts` | `clients.view` / `clients.update` | MVP |
+| PATCH / DELETE | `/clients/:id/contacts/:contactId` | `clients.update` | MVP |
+| GET / POST | `/clients/:id/activities` | `clients.view` / `clients.update` | MVP |
 
-### 2.5 Projects & milestones
+### 2.5 Projects, milestones & development links
 
-| Method | Path | Permission | Status |
+| Method | Path | Permission | Status / notes |
 |---|---|---|---|
-| GET | `/projects` | `projects.view_all`, `projects.view_assigned` | MVP — visibility-scoped |
+| GET | `/projects` | `projects.view_all` \| `projects.view_assigned` | MVP — visibility-scoped |
+| GET | `/projects/summary` | `projects.view_all` \| `projects.view_assigned` | MVP |
 | POST | `/projects` | `projects.create` | MVP |
-| GET | `/projects/:id` | `projects.view_all`, `projects.view_assigned` | MVP |
+| GET | `/projects/:id` | `projects.view_all` \| `projects.view_assigned` | MVP |
 | PATCH | `/projects/:id` | `projects.update` (all or managed) | MVP |
 | DELETE | `/projects/:id` | `projects.delete` | MVP (soft) |
-| GET | `/projects/:id/health` | view (as above) | MVP — schedule, overdue tasks, milestone slippage, budget vs expenses |
-| GET | `/projects/:id/members` | view | MVP |
-| POST | `/projects/:id/members` | `projects.update` (managed) | MVP |
-| DELETE | `/projects/:id/members/:membershipId` | `projects.update` (managed) | MVP |
-| GET | `/projects/:id/milestones` | view | MVP |
+| GET | `/projects/:id/health` | project view | MVP |
+| GET | `/projects/:id/members` | project view | MVP |
+| POST | `/projects/:id/members` | `projects.update` | MVP |
+| PATCH / DELETE | `/projects/:id/members/:membershipId` | `projects.update` | MVP |
+| GET | `/milestones` | project view | MVP — across visible projects |
+| GET | `/projects/:id/milestones` | project view | MVP |
 | POST | `/projects/:id/milestones` | `milestones.manage` | MVP |
-| PATCH | `/milestones/:id` | `milestones.manage` | MVP |
-| DELETE | `/milestones/:id` | `milestones.manage` | MVP |
-| GET/POST/PATCH | `/projects/:id/sprints`, `/sprints/:id` | `tasks.update` | Planned (P4) |
+| PATCH / DELETE | `/milestones/:id` | `milestones.manage` | MVP |
+| GET | `/projects/:id/repositories` | project view | Beta — linked GitHub repositories |
+| POST | `/projects/:id/repositories` | `integrations.manage` | Beta — link a repository (creates a signed GitHub webhook) |
+| DELETE | `/projects/:id/repositories/:linkId` | `integrations.manage` | Beta |
+| GET | `/projects/:id/ci-runs` | project view | Beta — GitHub Actions workflow runs (read-only status) |
+| GET | `/projects/:id/velocity` | `tasks.view_all` \| `tasks.view_assigned` | MVP — completed points of recent sprints |
 
-### 2.6 Tasks
+### 2.6 Tasks, sprints & releases
 
-| Method | Path | Permission | Status |
+| Method | Path | Permission | Status / notes |
 |---|---|---|---|
-| GET | `/tasks` | `tasks.view_all`, `tasks.view_assigned` | MVP — filters `projectId`, `status`, `assigneeId`, `type`, `priority`, `milestoneId`, `q` (incl. key `SPL-42`) |
-| POST | `/tasks` | `tasks.create` | MVP — allocates `number` from `projects.task_sequence` atomically |
-| GET | `/tasks/:id` | view | MVP — `:id` accepts UUID or key |
-| PATCH | `/tasks/:id` | `tasks.update` | MVP |
+| GET | `/tasks` | `tasks.view_all` \| `tasks.view_assigned` | MVP — filters incl. `type` (e.g. `SUPPORT` tickets), `sprintId`, `releaseId`, key search |
+| GET | `/tasks/board` | `tasks.view_all` \| `tasks.view_assigned` | MVP |
+| POST | `/tasks` | `tasks.create` | MVP — number allocated from `projects.task_sequence` |
+| GET | `/tasks/:id` | task view | MVP — `:id` accepts UUID or key |
+| PATCH | `/tasks/:id` | `tasks.update` | MVP — incl. `clientVisible` |
 | DELETE | `/tasks/:id` | `tasks.delete` | MVP (soft) |
-| POST | `/tasks/:id/move` | `tasks.update` | MVP — `{status, position}` (board drag) |
-| GET | `/tasks/:id/comments` | view | MVP |
-| POST | `/tasks/:id/comments` | `tasks.comment` | MVP |
-| GET | `/tasks/:id/activity` | view | MVP |
-| POST/DELETE | `/tasks/:id/dependencies` | `tasks.update` | Planned (P4) |
-| POST | `/tasks/:id/time-entries` | `tasks.update` | Planned (P4) |
+| POST | `/tasks/:id/move` | `tasks.update` | MVP |
+| GET / POST | `/tasks/:id/comments` | task view / `tasks.comment` | MVP |
+| PATCH / DELETE | `/comments/:id` | `tasks.comment` | MVP — own comments |
+| GET | `/tasks/:id/activity` | task view | MVP |
+| POST | `/tasks/:id/dependencies` | `tasks.update` | MVP |
+| DELETE | `/tasks/:id/dependencies/:dependsOnTaskId` | `tasks.update` | MVP |
+| GET | `/tasks/:id/external-links` | task view | Beta — GitHub commits/PRs and Jira issue linked to the task |
+| GET | `/sprints` | task view | MVP |
+| GET | `/sprints/backlog` | task view | MVP — unscheduled backlog for planning |
+| POST | `/sprints` | `sprints.manage` | MVP |
+| GET | `/sprints/:id` | task view | MVP — board data |
+| PATCH / DELETE | `/sprints/:id` | `sprints.manage` | MVP |
+| POST | `/sprints/:id/tasks` | `sprints.manage` | MVP — add tasks to scope |
+| DELETE | `/sprints/:id/tasks/:taskId` | `sprints.manage` | MVP |
+| POST | `/sprints/:id/start` | `sprints.manage` | MVP — snapshots `committedPoints`; one active sprint per project |
+| POST | `/sprints/:id/complete` | `sprints.manage` | MVP — open tasks carried over to backlog or next sprint |
+| GET | `/sprints/:id/burndown` | task view | MVP — burndown & burnup series |
+| GET | `/releases` | task view | MVP |
+| POST | `/releases` | `releases.manage` | MVP |
+| GET | `/releases/:id` | task view | MVP — tasks + generated changelog |
+| PATCH / DELETE | `/releases/:id` | `releases.manage` | MVP — delete only unreleased versions |
+| GET | `/releases/:id/candidates` | task view | MVP |
+| POST | `/releases/:id/tasks` | `releases.manage` | MVP |
+| DELETE | `/releases/:id/tasks/:taskId` | `releases.manage` | MVP |
+| POST | `/releases/:id/release` | `releases.manage` | MVP — marks released, stores changelog, emits `release.released` |
 
-### 2.7 Finance
+### 2.7 Time tracking
 
-| Method | Path | Permission | Status |
+| Method | Path | Permission | Status / notes |
 |---|---|---|---|
-| GET | `/invoices` | `invoices.view` | MVP — filters `status`, `clientId`, `projectId`, `from`, `to` |
+| GET | `/time/entries` | `time.track` \| `time.view_all` | MVP — own entries, or everyone's with `time.view_all` |
+| POST | `/time/entries` | `time.track` | MVP — manual entry (billable flag) |
+| PATCH / DELETE | `/time/entries/:id` | `time.track` \| `time.view_all` | MVP — locked once the week's timesheet is submitted/approved |
+| GET | `/time/timer` | `time.track` | MVP — running timer |
+| POST | `/time/timer/start` | `time.track` | MVP — one running timer per user |
+| POST | `/time/timer/stop` | `time.track` | MVP |
+| GET | `/time/timesheets/:weekStart` | `time.track` \| `time.view_all` \| `time.approve` | MVP — week grid |
+| POST | `/time/timesheets/:weekStart/submit` | `time.track` | MVP |
+| GET | `/time/approvals` | `time.approve` | MVP |
+| POST | `/time/timesheets/:id/approve` | `time.approve` | MVP |
+| POST | `/time/timesheets/:id/reject` | `time.approve` | MVP — reason required |
+| POST | `/time/timesheets/:id/reopen` | `time.track` \| `time.approve` | MVP |
+| GET | `/time/reports` | `time.track` \| `time.view_all` | MVP — by project/member/task/client; amounts only when rates are visible to the caller |
+
+### 2.8 Quotations & proposals
+
+| Method | Path | Permission | Status / notes |
+|---|---|---|---|
+| GET | `/quotations` | `quotations.view` | MVP |
+| GET | `/quotations/stats` | `quotations.view` | MVP — pipeline value, win rate |
+| GET | `/quotations/next-number` | `quotations.create` | MVP — preview of `QT/<FY>/<seq>` |
+| POST | `/quotations` | `quotations.create` | MVP — draft; server-side GST totals (same engine as invoices) |
+| GET | `/quotations/:id` | `quotations.view` | MVP |
+| PATCH | `/quotations/:id` | `quotations.update` | MVP — drafts only |
+| DELETE | `/quotations/:id` | `quotations.delete` | MVP — drafts only (soft) |
+| GET | `/quotations/:id/pdf` | `quotations.view` | MVP — server-rendered PDF (pdfmake) |
+| POST | `/quotations/:id/send` | `quotations.send` | MVP — email with PDF + public approval link; status `SENT` |
+| POST / DELETE | `/quotations/:id/share-link` | `quotations.send` | MVP — create/re-show or revoke the public link |
+| POST | `/quotations/:id/mark` | `quotations.send` | MVP — record the client's accept/reject given offline |
+| POST | `/quotations/:id/revise` | `quotations.create` | MVP — new version (`previousVersionId`), old links revoked |
+| POST | `/quotations/:id/convert-to-invoice` | `quotations.send` + `invoices.create` | MVP — accepted quote → draft invoice (exactly once) |
+| POST | `/quotations/:id/convert-to-project` | `quotations.send` + `projects.create` | MVP |
+| GET | `/public/quotes/:token` | Public (share token) | MVP — client-safe quotation view (`/q/:token` in the SPA); 20 req/min |
+| GET | `/public/quotes/:token/pdf` | Public (share token) | MVP |
+| POST | `/public/quotes/:token/respond` | Public (share token) | MVP — accept/decline with name (+ reason) |
+
+### 2.9 Invoices, payments, expenses & finance
+
+| Method | Path | Permission | Status / notes |
+|---|---|---|---|
+| GET | `/invoices` | `invoices.view` | MVP |
+| GET | `/invoices/stats` | `invoices.view` | MVP |
+| GET | `/invoices/next-number` | `invoices.view` | MVP — preview of `<prefix>/<FY>/<seq>` |
 | POST | `/invoices` | `invoices.create` | MVP — draft; server computes all totals |
 | GET | `/invoices/:id` | `invoices.view` | MVP |
-| PATCH | `/invoices/:id` | `invoices.update` | MVP — drafts only (`409 INVOICE_NOT_DRAFT`) |
-| DELETE | `/invoices/:id` | `invoices.delete` | MVP — drafts only |
-| POST | `/invoices/:id/issue` | `invoices.issue` | MVP — assigns number `{prefix}-{next}` atomically, snapshots seller/buyer |
-| POST | `/invoices/:id/cancel` | `invoices.issue` | MVP — only if no payments recorded |
-| GET | `/invoices/:id/pdf` | `invoices.view` | Planned (P3) |
-| POST | `/invoices/:id/send` | `invoices.issue` | Planned (P3) — email to client |
-| POST | `/invoices/:id/payment-link` | `invoices.issue` | Planned (P3) — gateway order |
+| PATCH / DELETE | `/invoices/:id` | `invoices.update` / `invoices.delete` | MVP — drafts only |
+| POST | `/invoices/:id/issue` | `invoices.issue` | MVP — assigns `INV/2026-27/0001`-style number, snapshots seller/buyer |
+| POST | `/invoices/:id/cancel` | `invoices.issue` | MVP — emits `invoice.cancelled` |
+| GET | `/invoices/:id/pdf` | `invoices.view` | MVP — server-rendered PDF |
+| POST | `/invoices/:id/email` | `invoices.issue` | MVP — email to client with PDF attached (requires SMTP) |
+| POST | `/invoices/:id/pay-link` | `invoices.view` + (`payments.record` \| `invoices.issue`) | Beta — public Razorpay pay link `/pay/:token` |
+| DELETE | `/invoices/:id/pay-links` | `invoices.view` + (`payments.record` \| `invoices.issue`) | Beta — revoke active pay links |
 | GET | `/payments` | `payments.view` | MVP |
-| POST | `/payments` | `payments.record` | MVP — manual payment; updates `amount_paid`, `balance_due`, status (`PARTIALLY_PAID`/`PAID`) in the same tx |
-| POST | `/payments/:id/refund` | `payments.refund` | Planned (P3) |
-| POST | `/payments/webhooks/:gateway/:connectionToken` | Public (signature) | Planned (P3) |
-| GET | `/expenses` | `expenses.view` | MVP |
+| POST | `/payments` | `payments.record` | MVP — manual payment; updates balance/status in the same tx |
+| POST | `/payments/:id/refund` | `payments.refund` | MVP — **records** a refund (status `REFUNDED`); gateway refund via API is Planned |
+| GET | `/expenses`, `/expenses/summary`, `/expenses/:id` | `expenses.view` | MVP |
 | POST | `/expenses` | `expenses.create` | MVP |
-| PATCH | `/expenses/:id` | `expenses.update` | MVP (not after approval) |
-| DELETE | `/expenses/:id` | `expenses.delete` | MVP |
+| PATCH / DELETE | `/expenses/:id` | `expenses.update` / `expenses.delete` | MVP |
 | POST | `/expenses/:id/approve` | `expenses.approve` | MVP |
-| POST | `/expenses/:id/reject` | `expenses.approve` | MVP |
-| GET/POST/PATCH | `/quotations[/:id]`, `POST /quotations/:id/convert` | `invoices.*` | Planned (P3) |
-| GET | `/finance/reports/*` | `finance.reports` | Planned (P3) |
+| POST | `/expenses/:id/reject` | `expenses.approve` | MVP — `rejectionReason` |
+| POST | `/expenses/:id/mark-paid` | `expenses.approve` | MVP |
+| GET | `/finance/summary` | `finance.reports` | MVP — invoiced vs collected vs expenses, receivables |
+| GET | `/gateways/razorpay` | `integrations.view` | Beta — mode, masked key id, webhook URL, last webhook, counts (never secrets) |
+| GET | `/gateways/razorpay/orders` | `payments.view` | Beta |
+| POST | `/gateways/razorpay/orders/:id/refresh` | `payments.record` | Beta — reconciliation: fetch order payments from Razorpay and record any missed capture |
+| GET | `/public/pay/:token` | Public (pay token) | Beta — invoice summary for the payer; 60 req/min |
+| POST | `/public/pay/:token/order` | Public (pay token) | Beta — creates/reuses a Razorpay order for the balance due; 10 req/min |
+| POST | `/public/pay/:token/verify` | Public (pay token) | Beta — verifies the Checkout signature, confirms with Razorpay API, records the payment; 20 req/min |
+| POST | `/webhooks/razorpay/:connectionId` | Public (Razorpay signature) | Beta — `payment.captured`, `order.paid`, `payment.failed` |
+| POST | `/invoices/:id/credit-notes` | `invoices.issue` | Planned (P3 remainder) |
+| — | Recurring invoices, Cashfree/Stripe, gateway refunds, e-invoicing (IRN) | — | Planned |
 
-### 2.8 Dashboard, notifications, audit, search
+### 2.10 Client portal
+
+Staff side (`portal.manage` unless noted):
+
+| Method | Path | Permission | Status / notes |
+|---|---|---|---|
+| GET | `/clients/:clientId/portal-users` | `portal.manage` | MVP — portal users + pending invitations |
+| POST | `/clients/:clientId/portal-users` | `portal.manage` | MVP — invite a client contact (role `client`, linked to the client) |
+| DELETE | `/clients/:clientId/portal-users/:membershipId` | `portal.manage` | MVP — removes access and suspends the membership |
+| POST | `/clients/:clientId/portal-invitations/:invitationId/resend` | `portal.manage` | MVP |
+| DELETE | `/clients/:clientId/portal-invitations/:invitationId` | `portal.manage` | MVP |
+| GET | `/portal-admin/clients` | `portal.manage` | MVP — portal settings overview |
+| GET | `/portal-admin/projects` | `portal.manage` \| `projects.update` | MVP |
+| PATCH | `/portal-admin/projects/:id` | `projects.update` | MVP — `clientPortalVisible` |
+| GET | `/portal-admin/tasks/:id` | `tasks.update` \| `portal.manage` | MVP |
+| PATCH | `/portal-admin/tasks/:id` | `tasks.update` | MVP — `clientVisible` |
+| GET | `/portal-admin/tasks/:id/comments` | task view | MVP — client-visible conversation |
+| POST | `/portal-admin/tasks/:id/comments` | `tasks.comment` | MVP — reply visible to the client |
+
+Client side (all `portal.access`, scoped to the caller's client; write endpoints 30 req/min):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/portal/me` | Client, company and contact info |
+| GET | `/portal/activity` | Client-safe activity feed |
+| GET | `/portal/projects`, `/portal/projects/:id` | Client-visible projects, milestones, progress |
+| GET | `/portal/tasks/:id` | Client-visible task with non-internal comments |
+| POST | `/portal/tasks/:id/comments` | Client comment (emits `portal.comment_added`) |
+| GET / POST | `/portal/support` | List / raise support requests (created as `SUPPORT` tasks; `portal.support_requested`) |
+| GET | `/portal/invoices`, `/portal/invoices/:id`, `/portal/invoices/:id/pdf` | Own issued invoices |
+| POST | `/portal/invoices/:id/pay-link` | "Pay now" → pay link (Razorpay, Beta) |
+| GET | `/portal/payments` | Own payments |
+| GET | `/portal/quotations`, `/portal/quotations/:id`, `/portal/quotations/:id/pdf` | Own sent quotations |
+| POST | `/portal/quotations/:id/respond` | Accept / decline |
+
+Planned (P5 remainder): portal documents, client feedback/CSAT.
+
+### 2.11 Dashboard, notifications, audit, search
 
 | Method | Path | Permission | Status |
 |---|---|---|---|
-| GET | `/dashboard/summary` | `dashboard.view` | MVP — KPI groups returned only for permitted modules; each KPI carries `period` |
-| GET | `/dashboard/layout` | `dashboard.view` | MVP |
-| PUT | `/dashboard/layout` | `dashboard.view` | MVP — stored on `memberships.dashboard_layout` |
-| GET | `/notifications` | Auth | MVP — own only |
-| GET | `/notifications/unread-count` | Auth | MVP |
-| POST | `/notifications/:id/read` | Auth | MVP |
-| POST | `/notifications/read-all` | Auth | MVP |
-| GET | `/audit-logs` | `audit.view` | MVP — filters `actorUserId`, `entityType`, `entityId`, `action`, `from`, `to` |
-| GET | `/search?q=` | Auth (results permission-filtered) | MVP |
+| GET | `/dashboard/summary` | `dashboard.view` | MVP — KPI groups only for permitted modules; each KPI carries its period |
+| GET / PUT | `/dashboard/layout` | `dashboard.view` | MVP — stored on `memberships.dashboard_layout` |
+| GET | `/notifications` | Member | MVP — own only |
+| GET | `/notifications/unread-count` | Member | MVP |
+| POST | `/notifications/:id/read` | Member | MVP |
+| POST | `/notifications/read-all` | Member | MVP |
+| DELETE | `/notifications/:id` | Member | MVP |
+| GET | `/audit-logs` | `audit.view` | MVP |
+| GET | `/audit-logs/filters` | `audit.view` | MVP |
+| GET | `/search?q=` | Member (results permission-filtered) | MVP |
 
-### 2.9 Integrations & webhooks
+### 2.12 Integrations & webhooks
 
-| Method | Path | Permission | Status |
+| Method | Path | Permission | Status / notes |
 |---|---|---|---|
 | GET | `/integrations/catalog` | `integrations.view` | MVP — `INTEGRATION_PROVIDERS` + connection state |
 | GET | `/integrations/connections` | `integrations.view` | MVP — never includes credentials |
-| GET | `/integrations/:provider/authorize` | `integrations.manage` | Planned (P6) — OAuth start |
-| GET | `/integrations/oauth/callback` | Public (state) | Planned (P6) |
-| POST | `/integrations/:provider/connect` | `integrations.manage` | Planned (P6) — API-key connectors |
-| POST | `/integrations/connections/:id/sync` | `integrations.manage` | Planned (P6) |
-| DELETE | `/integrations/connections/:id` | `integrations.manage` | Planned (P6) — disconnect + revoke |
-| POST | `/integrations/hooks/:connectionToken` | Public (signature) | Planned (P6) — inbound webhooks |
-| GET | `/webhooks` | `webhooks.manage` | MVP |
-| POST | `/webhooks` | `webhooks.manage` | MVP — https URL (http allowed only for localhost in dev); secret returned once |
-| PATCH | `/webhooks/:id` | `webhooks.manage` | MVP |
-| DELETE | `/webhooks/:id` | `webhooks.manage` | MVP |
-| POST | `/webhooks/:id/test` | `webhooks.manage` | MVP — sends `ping`-style test delivery |
-| GET | `/webhooks/:id/deliveries` | `webhooks.manage` | MVP |
-| POST | `/webhooks/:id/rotate-secret` | `webhooks.manage` | Planned (P6) |
+| POST | `/integrations/:provider/connect` | `integrations.manage` | MVP — token/API-key connectors: `github` (fine-grained PAT), `jira` (site + email + API token), `razorpay` (key id/secret + webhook secret); credentials validated then encrypted |
+| DELETE | `/integrations/connections/:id` | `integrations.manage` | MVP — disconnect, wipe credentials (provider-side webhooks removed best-effort) |
+| GET | `/integrations/github/status`, `/repos`, `/links`, `/events` | `integrations.view` | Beta |
+| POST | `/webhooks/github/:repositoryLinkId` | Public (`X-Hub-Signature-256`) | Beta — push, pull_request, workflow_run |
+| GET | `/integrations/jira/status`, `/projects`, `/imports` | `integrations.view` | Beta |
+| POST | `/integrations/jira/import` | `integrations.manage` | Beta — import selected Jira projects/issues |
+| POST | `/integrations/jira/sync` | `integrations.manage` | Beta — incremental re-sync of imported projects |
+| GET | `/integrations/:provider/authorize`, `/integrations/oauth/callback` | `integrations.manage` / Public (state) | Planned (P6) — OAuth 2.0 |
 | GET/POST/DELETE | `/api-keys[/:id]` | `integrations.manage` | Planned (P6) |
+| GET | `/webhooks` | `webhooks.manage` | MVP |
+| POST | `/webhooks` | `webhooks.manage` | MVP — secret returned once |
+| PATCH / DELETE | `/webhooks/:id` | `webhooks.manage` | MVP |
+| POST | `/webhooks/:id/rotate-secret` | `webhooks.manage` | MVP |
+| POST | `/webhooks/:id/test` | `webhooks.manage` | MVP |
+| GET | `/webhooks/:id/deliveries` | `webhooks.manage` | MVP |
 
-### 2.10 Subscription & plans
-
-| Method | Path | Permission | Status |
-|---|---|---|---|
-| GET | `/subscription` | `subscription.view` | MVP — plan, status, trial end, usage vs limits |
-| GET | `/plans` | Auth | MVP — public plans |
-| POST | `/subscription/change-plan` | `subscription.manage` | MVP — **records** the plan change (`{planKey, billingCycle}`); real SaaS payment collection is Planned (P8) |
-| POST | `/subscription/checkout` | `subscription.manage` | Planned (P8) |
-| POST | `/billing/webhooks/:provider` | Public (signature) | Planned (P8) |
-
-### 2.11 Platform admin & health
+### 2.13 Subscription, plans, platform admin & health
 
 | Method | Path | Permission | Status |
 |---|---|---|---|
+| GET | `/subscription` | `subscription.view` | MVP — plan, status, trial end, usage vs limits (client portal users don't count as seats) |
+| GET | `/plans` | Auth (no company) | MVP — public plans |
+| POST | `/subscription/change-plan` | `subscription.manage` | MVP — records the plan change; paid plans return `402 PAYMENT_REQUIRED` until SaaS billing ships (P8) |
+| POST | `/subscription/checkout`, `/billing/webhooks/:provider` | — | Planned (P8) |
 | GET | `/platform/overview` | Super admin | MVP — aggregate counts only |
 | GET | `/platform/tenants` | Super admin | MVP — metadata + counts |
-| PATCH | `/platform/tenants/:id` | Super admin | MVP — `{status}`; audited in `platform_audit_logs` |
-| GET | `/platform/plans/:id` | Super admin | MVP (list via `/plans` or `/platform/plans`) |
-| PATCH | `/platform/plans/:id` | Super admin | MVP — price, limits, highlights, visibility |
-| GET | `/health` | Public | MVP — `{status:"ok", db:"ok", version}` |
-
-### 2.12 Client portal (Planned P5)
-
-`/portal/projects`, `/portal/projects/:id`, `/portal/invoices`, `/portal/approvals`,
-`/portal/tickets` — guarded by `portal.access`, scoped to the portal user's client.
+| PATCH | `/platform/tenants/:id` | Super admin | MVP — status; audited in `platform_audit_logs` |
+| GET | `/platform/plans` | Super admin | MVP |
+| PATCH | `/platform/plans/:id` | Super admin | MVP |
+| GET | `/platform/audit-logs` | Super admin | MVP |
+| GET | `/health` | Public | MVP |
 
 ## 3. Example
 
@@ -324,8 +444,9 @@ Content-Type: application/json
 }
 ```
 
-(Drafts may show a provisional number such as `DRAFT-…` in the UI; the final number is assigned on
-issue so numbering has no gaps from deleted drafts.)
+(Drafts carry a provisional `DRAFT-…` number; the final number — `{invoice_prefix}/{fiscal year}/{seq}`,
+e.g. `INV/2026-27/0001` — is assigned on issue so numbering has no gaps from deleted drafts.
+Quotations use the same scheme with `quote_prefix` / `quote_next_number`, e.g. `QT/2026-27/0001`.)
 
 ## 4. Domain events
 
@@ -343,13 +464,14 @@ interface DomainEventEnvelope<T> {
 }
 ```
 
-Payload (`data`) shapes — IDs are UUIDs, money is decimal strings. Events carry identifiers and
-the fields needed to react, not full records; consumers fetch more within the tenant if needed.
+Payload (`data`) — main fields (indicative; the publishing service is authoritative). IDs are UUIDs,
+money is decimal strings. Events carry identifiers and the fields needed to react, not full
+records; consumers fetch more within the tenant if needed.
 
 | Event | `data` shape |
 |---|---|
 | `tenant.created` | `{ tenantId, name, slug, ownerUserId, planKey }` |
-| `member.invited` | `{ invitationId, email, roleKey, invitedByMembershipId, expiresAt }` |
+| `member.invited` | `{ invitationId, email, roleKey, clientId? }` (`clientId` for client-portal invites) |
 | `member.joined` | `{ membershipId, userId, roleKey, invitationId? }` |
 | `member.removed` | `{ membershipId, userId, reason: "deactivated" \| "removed" }` |
 | `lead.created` | `{ leadId, title, stageId, assignedToId?, source, budget?, currency }` |
@@ -367,11 +489,25 @@ the fields needed to react, not full records; consumers fetch more within the te
 | `task.completed` | `{ taskId, key, projectId, completedAt }` |
 | `task.commented` | `{ taskId, key, commentId, authorId, mentions: string[] }` |
 | `invoice.created` | `{ invoiceId, clientId, projectId?, total, currency }` |
-| `invoice.issued` | `{ invoiceId, number, clientId, total, balanceDue, dueDate, currency }` |
+| `invoice.issued` | `{ invoiceId, invoiceNumber, clientId, total, currency, … }` |
+| `invoice.cancelled` | `{ invoiceId, invoiceNumber, clientId, total, … }` |
 | `invoice.overdue` | `{ invoiceId, number, clientId, balanceDue, dueDate, daysOverdue }` |
-| `payment.received` | `{ paymentId, invoiceId?, clientId?, amount, currency, method, gateway, invoiceStatus? }` |
-| `payment.failed` | `{ paymentId?, invoiceId?, gateway, gatewayPaymentId?, reason }` (Planned with gateways) |
+| `payment.received` | `{ paymentId, invoiceId, invoiceNumber, amount, currency, clientId, gateway }` |
+| `payment.failed` | `{ gateway, paymentOrderId, gatewayOrderId, gatewayPaymentId?, invoiceId, invoiceNumber, clientId, amount, currency, method?, errorCode?, reason? }` (Razorpay `payment.failed` webhook) |
+| `payment.refunded` | `{ paymentId, receiptNumber, invoiceId?, invoiceNumber?, clientId?, amount, currency, reason?, refundedById, refundedByName }` |
 | `expense.created` | `{ expenseId, category, amount, currency, projectId? }` |
+| `expense.approved` / `expense.rejected` | `{ expenseId, description, category, amount, currency, projectId?, submittedById, decidedById, decidedByName, reason? }` |
+| `quotation.created` | `{ quotationId, number, title, clientId, … }` (also on revise) |
+| `quotation.sent` | `{ quotationId, number, clientId, total, … }` |
+| `quotation.accepted` / `quotation.rejected` | `{ quotationId, number, clientId, total, currency, respondedByName, reason?, via: "link" \| "portal" \| "staff", actorMembershipId? }` |
+| `quotation.converted` | `{ quotationId, number, clientId, target: "invoice" \| "project", invoiceId? / projectId? }` |
+| `timesheet.submitted` | `{ timesheetId, membershipId, weekStart, totalMinutes, … }` |
+| `timesheet.approved` / `timesheet.rejected` | `{ timesheetId, membershipId, weekStart, totalMinutes, reason? }` |
+| `sprint.started` | `{ sprintId, name, projectId, projectCode, startDate, endDate, committedPoints, taskCount, actorMembershipId }` |
+| `sprint.completed` | `{ sprintId, name, projectId, projectCode, …completion summary, movedToSprintId?, actorMembershipId }` |
+| `release.released` | `{ releaseId, name, version, projectId, … }` |
+| `portal.support_requested` | `{ taskId, key, title, projectId, clientId, priority }` |
+| `portal.comment_added` | `{ taskId, key, title, projectId, clientId, commentId }` |
 | `integration.connected` | `{ connectionId, provider }` |
 | `integration.error` | `{ connectionId, provider, error }` |
 | `integration.disconnected` | `{ connectionId, provider, revoked: boolean }` |

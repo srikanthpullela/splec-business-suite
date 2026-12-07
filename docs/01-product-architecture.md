@@ -34,7 +34,7 @@ Principles:
 | Team lead | `team_lead` | Coordinate a team's tasks on assigned projects | Task board, Project detail |
 | Engineer / designer | `employee` | Work on assigned tasks, comment, update status | My tasks, Task drawer, Notifications |
 | Finance manager | `finance_manager` | Issue GST invoices, record payments, approve expenses | Invoices, Payments, Expenses |
-| Client | `client` | (Planned P5) see progress, approve deliverables, pay invoices | Client portal |
+| Client | `client` | See progress of shared projects, approve quotations, pay invoices, raise support requests | Client portal (`/portal`) |
 | Platform super admin | `users.platform_role = SUPER_ADMIN` | Operate the SaaS: tenants, plans, subscriptions | Platform admin |
 
 ## 3. System context
@@ -44,7 +44,7 @@ flowchart LR
   subgraph Users
     U1[Company users<br/>owner, admin, PM, employee...]
     U2[Platform super admin]
-    U3[Client contacts<br/>portal - Planned P5]
+    U3[Client contacts<br/>client portal]
   end
 
   SPLEC[[Splec Business Suite<br/>SPA + REST API]]
@@ -230,10 +230,11 @@ Full design: [10-integrations-framework.md](10-integrations-framework.md).
   `connect()`, `disconnect()`/revoke, `sync()`, `handleWebhook()`, `healthCheck()`.
 - **Per-tenant connections** — `integration_connections` with AES-256-GCM encrypted
   `credentials_enc`; credentials are **never** returned by the API.
-- **Marketplace honesty** — catalog in `packages/shared/src/integrations.ts`; only **Outgoing
-  Webhooks** is `available` in the MVP. Jira, GitHub, Slack, Razorpay, etc. are `coming_soon`.
-- **Native or connected** — a company can use native Tasks or connect Jira (Planned P4/P6);
-  connected-tool data is mirrored with `external_id` links to prevent duplicates.
+- **Marketplace honesty** — catalog in `packages/shared/src/integrations.ts`: **Outgoing
+  Webhooks** is `available`; **GitHub**, **Jira Cloud** and **Razorpay** are `beta` (token / API-key
+  auth today, OAuth planned); Slack and the rest are `coming_soon`.
+- **Native or connected** — a company can use native Tasks or import from Jira (Beta, one-way);
+  connected-tool data is mirrored through `external_links` to prevent duplicates.
 
 ## 9. AI assistant architecture (Planned P7)
 
