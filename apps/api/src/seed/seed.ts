@@ -103,7 +103,7 @@ async function seed() {
           legalName: 'Elqyra',
           email: 'info@elqyra.com',
           website: 'https://elqyra.com',
-          logoUrl: 'https://elqyra.com/assets/elqyra-logo.png',
+          logoUrl: 'https://elqyra.com/assets/elqyra-mark-512.png',
           brandColor: '#0f3b45',
           state: 'Karnataka',
           stateCode: '29',
