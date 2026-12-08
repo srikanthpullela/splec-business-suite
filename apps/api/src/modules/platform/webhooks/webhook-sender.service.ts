@@ -37,10 +37,10 @@ export class WebhookSender {
         signal: controller.signal,
         headers: {
           'Content-Type': 'application/json',
-          'User-Agent': 'Splec-Webhooks/1.0',
-          'X-Splec-Event': payload.type,
-          'X-Splec-Delivery': payload.id,
-          'X-Splec-Signature': signWebhookPayload(secret, rawBody),
+          'User-Agent': 'Elqyra-Webhooks/1.0',
+          'X-Elqyra-Event': payload.type,
+          'X-Elqyra-Delivery': payload.id,
+          'X-Elqyra-Signature': signWebhookPayload(secret, rawBody),
         },
         body: rawBody,
       });

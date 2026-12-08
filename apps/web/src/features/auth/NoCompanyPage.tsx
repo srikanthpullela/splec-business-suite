@@ -9,7 +9,7 @@ import { createCompanySchema } from '@splec/shared';
 import { useAuth } from '@/lib/auth';
 import { apiErrorMessage } from '@/lib/api';
 import { fullName } from '@/lib/utils';
-import { SplecLogo } from '@/components/brand';
+import { ElqyraLogo } from '@/components/brand';
 import { Alert } from '@/components/ui/alert';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -66,7 +66,7 @@ export default function NoCompanyPage() {
   return (
     <div className="min-h-dvh bg-subtle">
       <header className="flex items-center justify-between px-6 py-5 sm:px-10">
-        <SplecLogo />
+        <ElqyraLogo />
         <div className="flex items-center gap-3">
           <span className="hidden text-sm text-muted-foreground sm:inline">{session?.user.email}</span>
           <Avatar name={name} seed={session?.user.id} size="sm" />

@@ -133,8 +133,8 @@ export interface ProviderErrorHints {
 }
 
 /**
- * Maps a provider failure to an API error for Splec clients. Never returns 401 — that status is
- * reserved for Splec's own session and would sign the user out of the web app.
+ * Maps a provider failure to an API error for Elqyra clients. Never returns 401 — that status is
+ * reserved for Elqyra's own session and would sign the user out of the web app.
  */
 export function toClientError(err: unknown, hints: ProviderErrorHints = {}): HttpException {
   if (err instanceof HttpException) return err;

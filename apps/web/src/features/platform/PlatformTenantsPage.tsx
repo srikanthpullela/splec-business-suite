@@ -135,7 +135,7 @@ export default function PlatformTenantsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Tenants" description="Every company on Splec — status, plan and size." />
+      <PageHeader title="Tenants" description="Every company on Elqyra — status, plan and size." />
       <Alert variant="info" title="Metadata only">
         Platform admins cannot view company business data. This console shows account metadata and counts — never clients, invoices, tasks or other records.
       </Alert>

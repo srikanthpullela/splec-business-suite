@@ -39,11 +39,11 @@ function quote(
 ): PublicQuotationDto {
   return {
     company: {
-      displayName: 'Splec Developers',
+      displayName: 'Elqyra',
       legalName: null,
       logoUrl: null,
       brandColor: '#0f766e',
-      email: 'sales@splec.test',
+      email: 'sales@elqyra.test',
       phone: null,
       website: null,
     },
@@ -73,7 +73,7 @@ function quote(
       notes: null,
       terms: null,
       exportNote: null,
-      seller: party('Splec Developers Pvt Ltd', '36'),
+      seller: party('Elqyra Pvt Ltd', '36'),
       buyer: party('Acme Retail', '36'),
       items: [{ ...line, ...calc.lines[0]!, position: 0 }],
       sentAt: '2026-12-07T10:00:00.000Z',
@@ -171,7 +171,7 @@ describe('PublicQuotePage', () => {
     vi.stubGlobal('fetch', fetchMock);
     await renderAt('/q/tok123');
 
-    await waitFor(() => text().includes('Splec Developers'));
+    await waitFor(() => text().includes('Elqyra'));
     expect(text()).toContain('QT/2026-27/0001');
     expect(text()).toContain('Website revamp');
     expect(document.querySelector('a[download]')).toHaveAttribute('href', '/api/v1/public/quotes/tok123/pdf');

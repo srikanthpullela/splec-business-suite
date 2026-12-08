@@ -113,7 +113,7 @@ export function CopyField({ label, value, secret, description }: { label: string
 
 const EVENT_NAMES: Record<(typeof GITHUB_WEBHOOK_EVENTS)[number], string> = { push: 'Pushes', pull_request: 'Pull requests', workflow_run: 'Workflow runs' };
 
-/** Step-by-step instructions for adding the webhook by hand (shown when Splec couldn't create it). */
+/** Step-by-step instructions for adding the webhook by hand (shown when Elqyra couldn't create it). */
 export function ManualWebhookSetup({ result }: { result: LinkRepositoryResultDto }) {
   const repo = result.repository.repoFullName;
   return (
@@ -209,7 +209,7 @@ export function LinkRepositoryDialog({ open, onOpenChange, projectId }: { open: 
         {result ? (
           result.webhookCreated ? (
             <Alert variant="success" title="Webhook created">
-              GitHub will now send pushes, pull requests and workflow runs to Splec. Mention task keys such as <code>{result.repository.project.code}-12</code> in commit
+              GitHub will now send pushes, pull requests and workflow runs to Elqyra. Mention task keys such as <code>{result.repository.project.code}-12</code> in commit
               messages, pull request titles or branch names to link them.
             </Alert>
           ) : (

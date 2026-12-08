@@ -17,7 +17,7 @@ import { cn, formatCurrency, formatDate } from '@/lib/utils';
 import { useChangePlan, usePlans, useSubscription } from './subscription/api';
 import { UsageMeter } from './subscription/UsageMeter';
 
-const SALES_EMAIL = 'sales@splec.dev';
+const CONTACT_EMAIL = 'info@elqyra.com';
 const LIMIT_LABELS: Record<string, string> = { employees: 'team members', projects: 'active projects', integrations: 'integrations', storageGb: 'GB storage' };
 
 function priceFor(plan: PlanDto, cycle: BillingCycle) {
@@ -62,7 +62,7 @@ export default function SubscriptionPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Subscription" description="Your Splec plan, trial and usage. This is billing for Splec itself — separate from the invoices you send your clients." />
+      <PageHeader title="Subscription" description="Your Elqyra plan, trial and usage. This is billing for Elqyra itself — separate from the invoices you send your clients." />
 
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-2">
@@ -85,7 +85,7 @@ export default function SubscriptionPage() {
                 <p className="text-sm text-muted-foreground">{current.plan.description}</p>
                 {current.status === 'TRIALING' && current.trialEndsAt && (
                   <Alert variant={current.trialDaysLeft !== null && current.trialDaysLeft <= 3 ? 'warning' : 'info'} title={`${current.trialDaysLeft ?? 0} ${current.trialDaysLeft === 1 ? 'day' : 'days'} left in your trial`}>
-                    Trial ends {formatDate(current.trialEndsAt)}. Online checkout isn't live yet — to continue on a paid plan, contact {SALES_EMAIL}, or switch to Free anytime.
+                    Trial ends {formatDate(current.trialEndsAt)}. Online checkout isn't live yet — to continue on a paid plan, contact {CONTACT_EMAIL}, or switch to Free anytime.
                   </Alert>
                 )}
                 <dl className="grid grid-cols-2 gap-3 text-sm">
@@ -273,7 +273,7 @@ export default function SubscriptionPage() {
           <DialogHeader>
             <DialogTitle>{contactPlan?.key === 'enterprise' ? 'Talk to us about Enterprise' : `Upgrade to ${contactPlan?.name}`}</DialogTitle>
             <DialogDescription>
-              Online payments for Splec plans are coming soon. Until then, contact sales or your platform admin and we'll switch your plan for you — no data is lost.
+              Online payments for Elqyra plans are coming soon. Until then, email us or ask your platform admin and we'll switch your plan for you — no data is lost.
             </DialogDescription>
           </DialogHeader>
           {contactPlan && priceFor(contactPlan, cycle) !== null && (
@@ -286,8 +286,8 @@ export default function SubscriptionPage() {
               Close
             </Button>
             <Button asChild>
-              <a href={`mailto:${SALES_EMAIL}?subject=${encodeURIComponent(`Splec ${contactPlan?.name ?? ''} plan (${cycle.toLowerCase()})`)}`}>
-                <Mail /> Email {SALES_EMAIL}
+              <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Elqyra ${contactPlan?.name ?? ''} plan (${cycle.toLowerCase()})`)}`}>
+                <Mail /> Email {CONTACT_EMAIL}
               </a>
             </Button>
           </DialogFooter>

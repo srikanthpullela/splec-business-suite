@@ -1,6 +1,6 @@
 # 02 — Folder Structure & Module Conventions
 
-Splec is an **npm-workspaces monorepo** (`package.json` → `"workspaces": ["packages/*", "apps/*"]`).
+Elqyra Business Suite is an **npm-workspaces monorepo** (`package.json` → `"workspaces": ["packages/*", "apps/*"]`).
 Node ≥ 20.19 (`.nvmrc`). One `npm install` at the root links `@splec/shared` into both apps.
 
 ## 1. Top level
@@ -42,7 +42,7 @@ apps/api/
 │   ├── schema.prisma            # full data model (source of truth)
 │   ├── migrations/              # 2026…_init, 2026…_rls (RLS applied as a migration)
 │   ├── sql/rls.sql              # idempotent RLS policies (re-run after schema changes)
-│   └── seed.ts                  # plans + demo company (Splec Developers) for local/demo
+│   └── seed.ts                  # plans, platform admin + "Elqyra" company, demo company
 ├── scripts/
 │   └── apply-rls.mjs            # applies prisma/sql/rls.sql (used by db:push)
 ├── src/

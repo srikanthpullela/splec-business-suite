@@ -35,14 +35,14 @@ interface DemoUser {
 }
 
 const USERS: DemoUser[] = [
-  { key: 'owner', email: 'demo@splec.dev', firstName: 'Aarav', lastName: 'Mehta', role: 'owner', designation: 'Founder & CEO', dept: 'Leadership', code: 'EMP-001' },
-  { key: 'pm', email: 'priya.pm@demo.splec.dev', firstName: 'Priya', lastName: 'Sharma', role: 'project_manager', designation: 'Senior Project Manager', dept: 'Engineering', code: 'EMP-002' },
-  { key: 'lead', email: 'rahul.lead@demo.splec.dev', firstName: 'Rahul', lastName: 'Verma', role: 'team_lead', designation: 'Engineering Lead', dept: 'Engineering', code: 'EMP-003' },
-  { key: 'sneha', email: 'sneha.dev@demo.splec.dev', firstName: 'Sneha', lastName: 'Iyer', role: 'employee', designation: 'Frontend Engineer', dept: 'Engineering', code: 'EMP-004' },
-  { key: 'arjun', email: 'arjun.dev@demo.splec.dev', firstName: 'Arjun', lastName: 'Nair', role: 'employee', designation: 'Backend Engineer', dept: 'Engineering', code: 'EMP-005' },
-  { key: 'kavya', email: 'kavya.design@demo.splec.dev', firstName: 'Kavya', lastName: 'Reddy', role: 'employee', designation: 'Product Designer', dept: 'Design', code: 'EMP-006' },
-  { key: 'finance', email: 'vikram.finance@demo.splec.dev', firstName: 'Vikram', lastName: 'Rao', role: 'finance_manager', designation: 'Finance Manager', dept: 'Finance & Operations', code: 'EMP-007' },
-  { key: 'sales', email: 'ananya.sales@demo.splec.dev', firstName: 'Ananya', lastName: 'Gupta', role: 'sales_manager', designation: 'Head of Sales', dept: 'Sales', code: 'EMP-008' },
+  { key: 'owner', email: 'demo@demo.elqyra.com', firstName: 'Aarav', lastName: 'Mehta', role: 'owner', designation: 'Founder & CEO', dept: 'Leadership', code: 'EMP-001' },
+  { key: 'pm', email: 'priya.pm@demo.elqyra.com', firstName: 'Priya', lastName: 'Sharma', role: 'project_manager', designation: 'Senior Project Manager', dept: 'Engineering', code: 'EMP-002' },
+  { key: 'lead', email: 'rahul.lead@demo.elqyra.com', firstName: 'Rahul', lastName: 'Verma', role: 'team_lead', designation: 'Engineering Lead', dept: 'Engineering', code: 'EMP-003' },
+  { key: 'sneha', email: 'sneha.dev@demo.elqyra.com', firstName: 'Sneha', lastName: 'Iyer', role: 'employee', designation: 'Frontend Engineer', dept: 'Engineering', code: 'EMP-004' },
+  { key: 'arjun', email: 'arjun.dev@demo.elqyra.com', firstName: 'Arjun', lastName: 'Nair', role: 'employee', designation: 'Backend Engineer', dept: 'Engineering', code: 'EMP-005' },
+  { key: 'kavya', email: 'kavya.design@demo.elqyra.com', firstName: 'Kavya', lastName: 'Reddy', role: 'employee', designation: 'Product Designer', dept: 'Design', code: 'EMP-006' },
+  { key: 'finance', email: 'vikram.finance@demo.elqyra.com', firstName: 'Vikram', lastName: 'Rao', role: 'finance_manager', designation: 'Finance Manager', dept: 'Finance & Operations', code: 'EMP-007' },
+  { key: 'sales', email: 'ananya.sales@demo.elqyra.com', firstName: 'Ananya', lastName: 'Gupta', role: 'sales_manager', designation: 'Head of Sales', dept: 'Sales', code: 'EMP-008' },
 ];
 
 /** Creates the demo company with realistic sample data. Idempotent: skips if it already exists. */
@@ -89,7 +89,7 @@ export async function seedDemoData(app: INestApplicationContext, demoPassword: s
         state: 'Karnataka',
         stateCode: '29',
         postalCode: '560103',
-        brandColor: '#5b3fd9',
+        brandColor: '#155260',
       },
     });
 
@@ -477,7 +477,7 @@ export async function seedDemoData(app: INestApplicationContext, demoPassword: s
 
     await tx.notification.createMany({
       data: [
-        { tenantId, recipientId: ownerMembership.id, type: 'welcome', title: 'Welcome to the Splec demo company', body: 'This company contains sample data so you can explore every module safely.', link: '/dashboard' },
+        { tenantId, recipientId: ownerMembership.id, type: 'welcome', title: 'Welcome to the Elqyra demo company', body: 'This company contains sample data so you can explore every module safely.', link: '/dashboard' },
         { tenantId, recipientId: ownerMembership.id, type: 'invoice.overdue', title: 'Invoice overdue — Lotus Health Clinics', body: 'The design sign-off invoice is past its due date.', link: '/finance/invoices' },
       ],
     });

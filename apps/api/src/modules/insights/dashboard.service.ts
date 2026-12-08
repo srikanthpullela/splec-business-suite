@@ -706,7 +706,7 @@ export class DashboardService {
         const msLeft = sub.trialEndsAt.getTime() - Date.now();
         const days = Math.ceil(msLeft / 86_400_000);
         if (msLeft <= 0) {
-          alerts.push({ id: 'trial-ended', severity: 'critical', title: 'Your trial has ended', description: 'Choose a plan to keep using Splec Business Suite.', url: '/settings/subscription' });
+          alerts.push({ id: 'trial-ended', severity: 'critical', title: 'Your trial has ended', description: 'Choose a plan to keep using Elqyra.', url: '/settings/subscription' });
         } else if (days <= 7) {
           alerts.push({
             id: 'trial-ending',

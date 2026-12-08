@@ -60,14 +60,14 @@ export function StatCard({
           </div>
         ) : unavailable ? (
           <div className="space-y-1">
-            <span className="text-2xl font-semibold tracking-tight text-muted-foreground/60">—</span>
+            <span className="font-display text-2xl font-semibold tracking-tight text-muted-foreground/60">—</span>
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
               <Info className="size-3.5" /> {unavailableReason}
             </p>
           </div>
         ) : (
           <div className="space-y-1">
-            <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
+            <div className="font-display text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
             {(delta || hint) && (
               <div className="flex items-center gap-1.5 text-xs">
                 {delta && (

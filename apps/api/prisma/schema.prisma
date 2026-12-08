@@ -1,4 +1,4 @@
-// Splec Business Suite — PostgreSQL data model.
+// Elqyra Business Suite — PostgreSQL data model.
 //
 // Multi-tenancy: shared database, shared schema. Every tenant-owned table has a NOT NULL
 // `tenant_id` column, a composite index starting with tenant_id, and a PostgreSQL Row-Level
@@ -1585,7 +1585,7 @@ model Release {
   @@map("releases")
 }
 
-/// Mapping between Splec records and external objects (GitHub commits/PRs/runs, Jira issues/projects).
+/// Mapping between Elqyra records and external objects (GitHub commits/PRs/runs, Jira issues/projects).
 /// The unique key prevents duplicate imports/links.
 model ExternalLink {
   id           String   @id @default(uuid(7)) @db.Uuid

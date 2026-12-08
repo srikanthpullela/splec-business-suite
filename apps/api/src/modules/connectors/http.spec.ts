@@ -43,7 +43,7 @@ describe('provider HTTP helper', () => {
     expect(providerMessage('<html>oops</html>')).toBeNull();
   });
 
-  it('never maps provider failures to 401 (reserved for the Splec session)', () => {
+  it('never maps provider failures to 401 (reserved for the Elqyra session)', () => {
     const status = (s: number) => (toClientError(new ProviderHttpError('Jira', s, 'x')) as HttpException).getStatus();
     expect(status(401)).toBe(400);
     expect(status(403)).toBe(400);

@@ -1,5 +1,5 @@
 /**
- * SaaS plans for Splec Business Suite itself (platform billing — separate from each
+ * SaaS plans for Elqyra Business Suite itself (platform billing — separate from each
  * company's own invoicing). Prices are list prices in INR and are configurable by the
  * Platform Super Admin; `null` limits mean unlimited.
  */

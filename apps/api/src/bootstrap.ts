@@ -87,9 +87,9 @@ export function configureApp(app: NestExpressApplication) {
 
   if (env.SWAGGER_ENABLED) {
     const config = new DocumentBuilder()
-      .setTitle('Splec Business Suite API')
+      .setTitle('Elqyra Business Suite API')
       .setDescription(
-        'REST API for Splec Business Suite. Authenticate with `POST /api/v1/auth/login`, then send `Authorization: Bearer <accessToken>`. All business data is scoped to the company in the access token.',
+        'REST API for Elqyra Business Suite. Authenticate with `POST /api/v1/auth/login`, then send `Authorization: Bearer <accessToken>`. All business data is scoped to the company in the access token.',
       )
       .setVersion('1.0')
       .addBearerAuth()

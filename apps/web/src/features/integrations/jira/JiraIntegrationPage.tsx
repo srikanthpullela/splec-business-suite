@@ -78,7 +78,7 @@ export default function JiraIntegrationPage() {
             )}
           </>
         }
-        description="Bring Jira Cloud projects and issues into Splec. Keep working in Jira — re-sync any time without creating duplicates."
+        description="Bring Jira Cloud projects and issues into Elqyra. Keep working in Jira — re-sync any time without creating duplicates."
       />
 
       {status.isLoading ? (
@@ -125,7 +125,7 @@ export default function JiraIntegrationPage() {
         onOpenChange={setConfirmDisconnect}
         destructive
         title="Disconnect Jira?"
-        description="Splec deletes the stored API token. Imported projects and tasks stay in Splec with their links to Jira issues, but nothing syncs until you connect again. Revoke the token at id.atlassian.com as well."
+        description="Elqyra deletes the stored API token. Imported projects and tasks stay in Elqyra with their links to Jira issues, but nothing syncs until you connect again. Revoke the token at id.atlassian.com as well."
         confirmLabel="Disconnect"
         onConfirm={async () => {
           if (!connection) return;
@@ -168,7 +168,7 @@ function ConnectCard({ initialSite, onDone }: { initialSite?: string; onDone?: (
     <Card>
       <CardHeader>
         <CardTitle>{onDone ? 'Update Jira credentials' : 'Connect Jira Cloud'}</CardTitle>
-        <CardDescription>Splec signs in with your Atlassian email and an API token, checks them with Jira, and stores them encrypted for your company only.</CardDescription>
+        <CardDescription>Elqyra signs in with your Atlassian email and an API token, checks them with Jira, and stores them encrypted for your company only.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -305,7 +305,7 @@ function ImportCard() {
   const { can } = useAuth();
   const canCreate = can('projects.create');
   const jiraProjects = useJiraProjects();
-  const splecProjects = useProjectOptions();
+  const elqyraProjects = useProjectOptions();
   const importer = useJiraImport();
   const [jiraKey, setJiraKey] = useState('');
   const [mode, setMode] = useState<'new' | 'existing'>(canCreate ? 'new' : 'existing');
@@ -365,14 +365,14 @@ function ImportCard() {
 
         {selected && (
           <div className="space-y-2">
-            <div className="text-sm font-medium">2. Destination in Splec</div>
+            <div className="text-sm font-medium">2. Destination in Elqyra</div>
             {importedInto ? (
               <Alert variant="info" title={`Already imported into ${importedInto.code} · ${importedInto.name}`}>
                 Importing again updates those tasks (title, status, priority, due date) and adds new issues — nothing is duplicated.
               </Alert>
             ) : (
               <div role="radiogroup" aria-label="Destination" className="grid gap-2 sm:grid-cols-2">
-                <ChoiceCard checked={mode === 'new'} disabled={!canCreate} onSelect={() => setMode('new')} title="Create a new Splec project">
+                <ChoiceCard checked={mode === 'new'} disabled={!canCreate} onSelect={() => setMode('new')} title="Create a new Elqyra project">
                   {canCreate ? `Named "${selected.name}", code ${selected.key.replace(/[^A-Z0-9]/g, '').slice(0, 10)} when available.` : 'Requires permission to create projects.'}
                 </ChoiceCard>
                 <ChoiceCard checked={mode === 'existing'} onSelect={() => setMode('existing')} title="Import into an existing project">
@@ -384,9 +384,9 @@ function ImportCard() {
               <Select
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
-                placeholder={splecProjects.isLoading ? 'Loading projects…' : 'Choose a Splec project'}
-                options={(splecProjects.data ?? []).map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
-                aria-label="Splec project"
+                placeholder={elqyraProjects.isLoading ? 'Loading projects…' : 'Choose an Elqyra project'}
+                options={(elqyraProjects.data ?? []).map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
+                aria-label="Elqyra project"
               />
             )}
           </div>
@@ -454,7 +454,7 @@ function ImportedProjectsCard() {
           error={imports.error}
           onRetry={() => void imports.refetch()}
           getRowId={(i) => `${i.jiraProjectId}-${i.project.id}`}
-          emptyState={<EmptyState compact icon={FolderKanban} title="Nothing imported yet" description="Choose a Jira project above to bring its issues into Splec." />}
+          emptyState={<EmptyState compact icon={FolderKanban} title="Nothing imported yet" description="Choose a Jira project above to bring its issues into Elqyra." />}
           columns={[
             {
               id: 'jira',
@@ -472,7 +472,7 @@ function ImportedProjectsCard() {
             },
             {
               id: 'project',
-              header: 'Splec project',
+              header: 'Elqyra project',
               cell: (i) => (
                 <Link to={`/projects/${i.project.id}`} className="inline-flex items-center gap-1.5 hover:underline">
                   <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{i.project.code}</span>
@@ -524,7 +524,7 @@ function AboutCard() {
       <CardContent className="space-y-5 text-sm">
         <ul className="space-y-2">
           {[
-            'Imports Jira projects and their issues as Splec projects and tasks',
+            'Imports Jira projects and their issues as Elqyra projects and tasks',
             'Re-import or Sync updates tasks in place — issues are never duplicated',
             'Sync reads only issues changed since the last sync',
             'Each task links back to its Jira issue',
@@ -549,7 +549,7 @@ function AboutCard() {
           <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Not included yet</h4>
           <ul className="space-y-2 text-muted-foreground">
             {[
-              'Changes made in Splec are not written back to Jira',
+              'Changes made in Elqyra are not written back to Jira',
               'Comments, attachments, sprints and custom fields are not imported',
               'Sync runs when you click Sync now — there is no background schedule yet',
               'Large projects import 5,000 issues per run; Sync continues where the last run stopped',

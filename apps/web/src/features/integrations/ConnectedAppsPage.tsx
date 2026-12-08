@@ -45,7 +45,7 @@ export default function ConnectedAppsPage() {
           <EmptyState
             icon={Blocks}
             title="No apps connected yet"
-            description="Connect outgoing webhooks to send Splec events to your own systems. More connectors are on the way."
+            description="Connect outgoing webhooks to send Elqyra events to your own systems. More connectors are on the way."
             action={
               <Button asChild>
                 <Link to="/integrations">
@@ -121,7 +121,7 @@ export default function ConnectedAppsPage() {
         onOpenChange={(o) => !o && setPending(null)}
         destructive
         title={`Disconnect ${pending?.providerName ?? ''}?`}
-        description="Splec will revoke access where the provider supports it and permanently delete the stored credentials. Data already synced stays in Splec."
+        description="Elqyra will revoke access where the provider supports it and permanently delete the stored credentials. Data already synced stays in Elqyra."
         confirmLabel="Disconnect"
         onConfirm={() =>
           disconnect

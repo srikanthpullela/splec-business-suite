@@ -8,11 +8,11 @@ import { emailSchema } from './auth';
 export const GITHUB_PROVIDER_KEY = 'github';
 export const JIRA_PROVIDER_KEY = 'jira';
 
-/** Where users create the credentials Splec asks for. */
+/** Where users create the credentials Elqyra asks for. */
 export const GITHUB_TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
 export const JIRA_API_TOKEN_URL = 'https://id.atlassian.com/manage-profile/security/api-tokens';
 
-/** Events Splec subscribes to on each linked repository webhook. */
+/** Events Elqyra subscribes to on each linked repository webhook. */
 export const GITHUB_WEBHOOK_EVENTS = ['push', 'pull_request', 'workflow_run'] as const;
 
 /** Repository permissions a fine-grained GitHub token needs (shown in the setup instructions). */
@@ -99,7 +99,7 @@ export interface RepositoryLinkDto {
 
 export interface LinkRepositoryResultDto {
   repository: RepositoryLinkDto;
-  /** True when Splec created the webhook on GitHub; otherwise add it manually with `webhookUrl` + `secret`. */
+  /** True when Elqyra created the webhook on GitHub; otherwise add it manually with `webhookUrl` + `secret`. */
   webhookCreated: boolean;
   webhookUrl: string;
   /** Signing secret — returned only when the webhook must be added manually, and never again. */
@@ -165,7 +165,7 @@ export interface JiraIssueLinkDto extends ExternalLinkBaseDto {
   issueType: string | null;
 }
 
-/** A GitHub Actions workflow run on a linked repository (build/deployment status; Splec never triggers runs). */
+/** A GitHub Actions workflow run on a linked repository (build/deployment status; Elqyra never triggers runs). */
 export interface CiRunDto extends ExternalLinkBaseDto {
   workflow: string | null;
   runNumber: number | null;
@@ -227,7 +227,7 @@ export const JIRA_PROJECT_KEY_REGEX = /^[A-Z][A-Z0-9_]{1,49}$/;
 
 export const jiraImportSchema = z.object({
   jiraProjectKey: z.string().trim().toUpperCase().regex(JIRA_PROJECT_KEY_REGEX, 'Choose a Jira project'),
-  /** Existing Splec project to import into; omit to create a new project. */
+  /** Existing Elqyra project to import into; omit to create a new project. */
   targetProjectId: z.uuid().nullable().optional(),
 });
 export type JiraImportInput = z.infer<typeof jiraImportSchema>;
@@ -274,7 +274,7 @@ export interface JiraImportResultDto {
   projectCode: string;
   projectName: string;
   jiraProjectKey: string;
-  /** True when this import created the Splec project. */
+  /** True when this import created the Elqyra project. */
   createdProject: boolean;
   created: number;
   updated: number;

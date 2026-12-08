@@ -1,6 +1,6 @@
 # 11 — Security
 
-Scope: the Splec SaaS (SPA, REST API, database, background processing, integrations). Status
+Scope: the Elqyra SaaS (SPA, REST API, database, background processing, integrations). Status
 markers: **MVP** = implemented; **Planned** = not yet.
 
 ## 1. Assets & trust boundaries
@@ -67,7 +67,7 @@ flowchart LR
 | Client portal isolation | Client users = `client` role (`portal.access` only) + `client_portal_access` link to one client. Portal queries run in the tenant transaction (RLS) **and** filter by that client; only `client_portal_visible` projects, `client_visible` tasks, non-internal comments, own invoices/payments/quotations; out-of-scope ids → 404; staff pickers and directory exclude/deny client users; a notification guard removes staff-only notifications addressed to client users; revocation suspends the membership (effective next request). Covered by `portal.e2e-spec` (client A vs client B, other tenant, staff endpoints). | MVP |
 | Public share & pay links | Quotation links: token = HMAC(server key, link id), only SHA-256(token) stored, so the app can re-show a link without storing it; pay links: random 256-bit tokens, hash-only, cannot be re-shown. Both revocable, expiring, throttled; invalid/revoked/expired → 404; public responses are client-safe allow-lists; public quote responses and payments are audited. | MVP |
 | Inbound webhooks | Raw body captured before parsing; HMAC verification with per-tenant secrets (Razorpay webhook secret, per-repository GitHub secret, both encrypted); dedupe in `inbound_webhook_events`; invalid deliveries logged and rate limited; the path id only selects the tenant's connection — authenticity comes from the signature. Payments are never recorded on the browser's word (Checkout signature + Razorpay API confirmation). | MVP (Beta connectors) |
-| Third-party credentials | Token/API-key connectors (GitHub fine-grained PAT, Jira API token, Razorpay keys) validated before storing, encrypted, never returned; Jira passwords rejected; disconnect wipes credentials and webhook secrets; provider 401s are never passed through as Splec 401s. OAuth with least-privilege scopes Planned. | MVP (Beta) |
+| Third-party credentials | Token/API-key connectors (GitHub fine-grained PAT, Jira API token, Razorpay keys) validated before storing, encrypted, never returned; Jira passwords rejected; disconnect wipes credentials and webhook secrets; provider 401s are never passed through as Elqyra 401s. OAuth with least-privilege scopes Planned. | MVP (Beta) |
 | Input validation | Zod schemas from `@splec/shared` on params, query and body; unknown keys stripped; strings trimmed and length-limited; enums validated; money bounded. | MVP |
 | Output encoding | JSON only from API; React escaping in UI; DTO mappers whitelist fields (no password hashes, token hashes, `*_enc` columns ever serialized). | MVP |
 | CSRF | Bearer access tokens; refresh cookie `SameSite=Strict`, path `/api/v1/auth`; custom header `X-Splec-CSRF: 1` on refresh/logout; strict CORS allow-list (credentials only for configured origins). | MVP |
@@ -120,7 +120,7 @@ See [ADR 0004](adr/0004-auth-tokens-and-sessions.md).
 
 ## 5. Data protection & privacy
 
-Splec acts as a **data processor** for the business data its customers (tenants) put in, and as a
+Elqyra acts as a **data processor** for the business data its customers (tenants) put in, and as a
 **data fiduciary/controller** for account data of its own users (sign-up, billing).
 
 ### India — Digital Personal Data Protection Act, 2023 (DPDP)

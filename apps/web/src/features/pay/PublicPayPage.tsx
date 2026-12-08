@@ -3,7 +3,7 @@ import { useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, LinkIcon, LockKeyhole, Mail, Phone, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { PublicPayInvoiceDto, PublicPayVerifyResultDto } from '@splec/shared';
-import { SplecMark } from '@/components/brand';
+import { ElqyraMark } from '@/components/brand';
 import { Alert } from '@/components/ui/alert';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,7 +43,7 @@ function initialsOf(name: string) {
 
 /**
  * Public invoice payment page (`/pay/:token`) — no account needed. Online payment runs in Razorpay's hosted
- * Checkout; Splec only records the payment after confirming it server-side, so this page never shows
+ * Checkout; Elqyra only records the payment after confirming it server-side, so this page never shows
  * "paid" on the browser's word alone.
  */
 export default function PublicPayPage() {
@@ -77,7 +77,7 @@ export default function PublicPayPage() {
       setPhase(result.status === 'paid' ? { kind: 'paid', result } : { kind: 'pending', result });
       void reload();
     } catch (err) {
-      // 4xx = Splec checked and refused (bad signature, failed or mismatched payment); anything else may be transient.
+      // 4xx = Elqyra checked and refused (bad signature, failed or mismatched payment); anything else may be transient.
       const definitive =
         err instanceof ApiError &&
         err.status >= 400 &&
@@ -363,7 +363,7 @@ export default function PublicPayPage() {
                           <ShieldCheck className="mt-px size-4 shrink-0 text-success" />
                           <span>
                             Pay by UPI, card, net banking or wallet on Razorpay's secure checkout. Your card
-                            and UPI details go directly to Razorpay — {company.name} and Splec never see them.
+                            and UPI details go directly to Razorpay — {company.name} and Elqyra never see them.
                           </span>
                         </p>
                       </>
@@ -439,7 +439,7 @@ function PaidReceipt({
         <CircleCheck className="size-8" />
       </div>
       <h1 className="text-xl font-semibold">Payment successful</h1>
-      <p className="text-3xl font-semibold tracking-tight tabular-nums">
+      <p className="font-display text-3xl font-semibold tracking-tight tabular-nums">
         {formatCurrency(result.amount, result.currency)}
       </p>
       <p className="text-sm text-muted-foreground">
@@ -471,7 +471,7 @@ function Shell({ company, children }: { company?: Company; children: ReactNode }
         {company && <CompanyHeader company={company} />}
         {children}
         <footer className="flex items-center justify-center gap-1.5 pt-2 text-xs text-muted-foreground">
-          <SplecMark className="size-4" /> Invoicing by Splec
+          <ElqyraMark className="size-4" decorative /> Invoicing by Elqyra
           <Badge variant="outline" className="ml-1 font-normal">
             <LockKeyhole /> Secure link
           </Badge>

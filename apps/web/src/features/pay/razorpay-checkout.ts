@@ -1,7 +1,7 @@
 import { RAZORPAY_CHECKOUT_SCRIPT_URL } from '@splec/shared';
 
 // Minimal typings for Razorpay Checkout (https://checkout.razorpay.com/v1/checkout.js). Card / UPI details are
-// entered inside Razorpay's own frame — they never touch Splec.
+// entered inside Razorpay's own frame — they never touch Elqyra.
 
 export interface RazorpaySuccessResponse {
   razorpay_payment_id: string;

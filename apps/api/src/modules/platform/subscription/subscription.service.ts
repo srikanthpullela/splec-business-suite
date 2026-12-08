@@ -14,7 +14,7 @@ import { isFreePlan, planLimits, toPlanDto } from './plan.mapper';
 
 const DAY_MS = 86_400_000;
 export const PAYMENT_COMING_SOON =
-  'Online payment for Splec plans is coming soon. Contact sales@splec.dev or ask the platform admin to change your plan.';
+  'Online payment for Elqyra plans is coming soon. Contact info@elqyra.com or ask the platform admin to change your plan.';
 const RESOURCE_LABELS: Record<keyof PlanLimits, string> = {
   employees: 'team members',
   projects: 'active projects',
@@ -29,7 +29,7 @@ export interface TenantUsage {
   storageGb: number;
 }
 
-/** Tenant-side view of the company's Splec subscription (platform billing — not the company's own invoicing). */
+/** Tenant-side view of the company's Elqyra subscription (platform billing — not the company's own invoicing). */
 @Injectable()
 export class SubscriptionService {
   constructor(

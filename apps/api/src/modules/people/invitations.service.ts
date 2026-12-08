@@ -145,7 +145,7 @@ export class InvitationsService {
     if (!this.mail.enabled) return false;
     await this.mail.send({
       to: email,
-      subject: `${inviter} invited you to join ${companyName} on Splec Business Suite`,
+      subject: `${inviter} invited you to join ${companyName} on Elqyra`,
       text: `Hi,\n\n${inviter} has invited you to join ${companyName} as ${roleName}.\n\nThis invitation expires in 7 days and can only be used once.`,
       action: { label: 'Accept invitation', url: this.inviteUrl(token) },
     });

@@ -83,7 +83,7 @@ export function stateName(code: string | null | undefined): string | null {
   return INDIAN_STATES.find((s) => s.code === code)?.name ?? code;
 }
 
-/** "Splec Developers" → "SD", "acme" → "A". */
+/** "Nimbus Digital" → "ND", "acme" → "A". */
 export function monogram(name: string): string {
   const words = name
     .replace(/\([^)]*\)/g, ' ')

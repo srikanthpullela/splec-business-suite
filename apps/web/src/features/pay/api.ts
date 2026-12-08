@@ -8,7 +8,7 @@ import type {
 import { API_BASE, ApiError } from '@/lib/api';
 
 // Public pay page API. Deliberately plain `fetch` (no bearer token, no cookies, no refresh): the link token
-// in the URL is the only credential, and payers are usually not Splec users.
+// in the URL is the only credential, and payers are usually not Elqyra users.
 
 async function call<T>(
   method: 'GET' | 'POST',

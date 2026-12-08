@@ -31,8 +31,8 @@ describe('isSecureRequest', () => {
 
   it('assumes HTTPS for public hosts in production even without proxy headers', () => {
     useEnv('production');
-    expect(isSecureRequest({ secure: false, hostname: 'splec.onrender.com' })).toBe(true);
+    expect(isSecureRequest({ secure: false, hostname: 'elqyra.onrender.com' })).toBe(true);
     useEnv('development');
-    expect(isSecureRequest({ secure: false, hostname: 'splec.onrender.com' })).toBe(false);
+    expect(isSecureRequest({ secure: false, hostname: 'elqyra.onrender.com' })).toBe(false);
   });
 });

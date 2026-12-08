@@ -155,7 +155,7 @@ export default function RazorpayIntegrationPage() {
         destructive
         title="Disconnect Razorpay?"
         confirmLabel="Disconnect"
-        description="Splec deletes the stored API keys and webhook secret. Payment links keep working but ask clients to contact you instead of paying online, and payments made after this won't be recorded automatically. Also remove the webhook in your Razorpay dashboard."
+        description="Elqyra deletes the stored API keys and webhook secret. Payment links keep working but ask clients to contact you instead of paying online, and payments made after this won't be recorded automatically. Also remove the webhook in your Razorpay dashboard."
         onConfirm={() =>
           disconnect
             .mutateAsync(connection!.id)
@@ -195,7 +195,7 @@ function SetupView({ manage }: { manage: boolean }) {
           <CardContent>
             <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
               <li>
-                Paste your Razorpay API key pair and choose a webhook secret. Splec checks the keys with
+                Paste your Razorpay API key pair and choose a webhook secret. Elqyra checks the keys with
                 Razorpay before saving.
               </li>
               <li>
@@ -203,7 +203,7 @@ function SetupView({ manage }: { manage: boolean }) {
                 client sees the invoice and pays the balance due on Razorpay's hosted checkout.
               </li>
               <li>
-                Splec verifies every payment with Razorpay (signature + API check, plus signed webhooks) and
+                Elqyra verifies every payment with Razorpay (signature + API check, plus signed webhooks) and
                 records it against the invoice with a receipt number — exactly once, even if notifications
                 arrive twice.
               </li>
@@ -221,7 +221,7 @@ function SetupView({ manage }: { manage: boolean }) {
               <li>
                 Keys and the webhook secret are encrypted (AES-256-GCM) and never shown again after saving.
               </li>
-              <li>Card and UPI details are entered on Razorpay's checkout — they never touch Splec.</li>
+              <li>Card and UPI details are entered on Razorpay's checkout — they never touch Elqyra.</li>
               <li>
                 Webhooks are accepted only with a valid Razorpay signature; every connection change and
                 recorded payment is audited.
@@ -230,7 +230,7 @@ function SetupView({ manage }: { manage: boolean }) {
           </CardContent>
         </Card>
         <Alert variant="info" title="Beta">
-          Online payments are new in Splec. Start with <strong>Test mode</strong> keys (rzp_test_…) and make a
+          Online payments are new in Elqyra. Start with <strong>Test mode</strong> keys (rzp_test_…) and make a
           test payment before switching to live keys.
         </Alert>
       </div>
@@ -466,7 +466,7 @@ function ConnectedView({
                 <span className="font-medium text-foreground">Account &amp; Settings → Webhooks</span> and
                 choose <span className="font-medium text-foreground">Add new webhook</span>.
               </li>
-              <li>Paste the URL above and enter the same webhook secret you saved in Splec.</li>
+              <li>Paste the URL above and enter the same webhook secret you saved in Elqyra.</li>
               <li>
                 Select the events{' '}
                 {status.webhookEvents.map((e, i) => (
@@ -486,7 +486,7 @@ function ConnectedView({
             ) : !last.signatureValid ? (
               <Alert variant="warning" title="The last webhook was rejected">
                 {last.error ?? 'Its signature did not match.'} Check that the webhook secret in Razorpay
-                matches the one saved in Splec (use “Replace keys” to change it).
+                matches the one saved in Elqyra (use “Replace keys” to change it).
               </Alert>
             ) : (
               <Alert variant="success">

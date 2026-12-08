@@ -187,7 +187,7 @@ export class WebhooksService implements OnModuleInit {
       type: WEBHOOK_PING_EVENT,
       tenantId: auth.tenantId!,
       occurredAt: new Date().toISOString(),
-      data: { message: 'This is a test delivery from Splec Business Suite.', endpointId: endpoint.id },
+      data: { message: 'This is a test delivery from Elqyra.', endpointId: endpoint.id },
     };
     const result = await this.sender.send(endpoint.url, this.crypto.decrypt(endpoint.secretEnc), payload);
     await this.db.tenant((tx) =>

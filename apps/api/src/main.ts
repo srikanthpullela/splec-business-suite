@@ -25,7 +25,7 @@ export async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   configureApp(app);
   await app.listen(env.PORT, '0.0.0.0');
-  console.log(`🚀 Splec API listening on http://localhost:${env.PORT}/api/v1  (docs: /api/docs)`);
+  console.log(`🚀 Elqyra API listening on http://localhost:${env.PORT}/api/v1  (docs: /api/docs)`);
   return app;
 }
 

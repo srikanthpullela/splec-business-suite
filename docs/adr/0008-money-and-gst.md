@@ -5,7 +5,7 @@
 
 ## Context
 
-Splec issues invoices for Indian businesses first (GST), and later for other countries. Floating
+Elqyra issues invoices for Indian businesses first (GST), and later for other countries. Floating
 point errors in money are unacceptable; JSON numbers lose precision in JavaScript for large values.
 Users must not confuse invoiced revenue, collected cash and expenses.
 

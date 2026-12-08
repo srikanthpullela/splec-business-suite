@@ -156,7 +156,7 @@ export default function PlatformPlansPage() {
   const q = usePlatformPlans();
   return (
     <div className="space-y-6">
-      <PageHeader title="Plans" description="Pricing and limits for Splec plans. Changes apply to every company on the plan immediately." />
+      <PageHeader title="Plans" description="Pricing and limits for Elqyra plans. Changes apply to every company on the plan immediately." />
       <Alert variant="info">
         Prices are list prices in INR shown on the Subscription page. Online plan payments are not live yet — plan changes for paid plans are applied manually from Tenants.
       </Alert>

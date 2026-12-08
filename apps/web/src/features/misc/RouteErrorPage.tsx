@@ -18,7 +18,7 @@ export default function RouteErrorPage() {
         <h1 className="text-lg font-semibold">{chunkError ? 'A new version is available' : 'Something went wrong'}</h1>
         <p className="text-sm text-muted-foreground">
           {chunkError
-            ? 'Splec was updated while you were using it. Reload to get the latest version.'
+            ? 'Elqyra was updated while you were using it. Reload to get the latest version.'
             : 'This page hit an unexpected error. Reloading usually fixes it; if not, please contact support.'}
         </p>
         {!chunkError && import.meta.env.DEV && (

@@ -113,7 +113,7 @@ const METHOD_MAP: Record<string, PaymentMethod> = {
   bank_transfer: 'BANK_TRANSFER',
 };
 
-/** Razorpay payment `method` → Splec PaymentMethod (unknown methods → OTHER). */
+/** Razorpay payment `method` → Elqyra PaymentMethod (unknown methods → OTHER). */
 export function mapRazorpayMethod(method: unknown): PaymentMethod {
   return (typeof method === 'string' && METHOD_MAP[method.toLowerCase()]) || 'OTHER';
 }

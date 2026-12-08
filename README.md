@@ -1,11 +1,11 @@
-# Splec Business Suite
+# Elqyra Business Suite
 
 **One platform. Multiple businesses. Connected tools. Complete visibility.**
 
-Splec Business Suite is a multi-tenant SaaS business operating system for startups, software/IT service companies, consultancies and agencies:
+Elqyra Business Suite is a multi-tenant SaaS business operating system for startups, software/IT service companies, consultancies and agencies:
 CRM & sales pipeline, projects, a built-in Jira-style task manager, people & roles, GST-ready invoicing and expenses, an integrations
 marketplace, notifications and a data-driven command-center dashboard — with strict company-level data isolation.
-Its first customer is **Splec Developers**; it is built to be sold to businesses everywhere.
+Its first customer is **Elqyra** itself; it is built to be sold to businesses everywhere.
 
 > Status: **Phases 1–5 delivered** (core, business management, finance, team & engineering, client portal) — integrations marked **Beta** where noted. See [docs/08-roadmap.md](docs/08-roadmap.md) for what's next (integration marketplace depth, AI assistant, commercial launch).
 > Anything not implemented is labelled *Coming soon* in the product — nothing is faked.
@@ -43,27 +43,29 @@ npm run db:seed -w @splec/api            # prints admin password + demo logins
 npm run dev                              # terminal 2 — http://localhost:5173  (API :4000, docs /api/docs)
 ```
 
-Demo company **Nimbus Digital (Demo)** — every user's password is `SplecDemo@2026` (override with `SEED_DEMO_PASSWORD`):
+Demo company **Nimbus Digital (Demo)** — created by the seed when `SEED_DEMO_DATA=true`: locally (`npm run db:seed`,
+`npm run demo`) or on a server with `SEED_DEMO_DATA` and `DEMO_LOGIN_ENABLED` set to `true`. The live site has no demo
+company. Every demo user's password is `ElqyraDemo@2026` (override with `SEED_DEMO_PASSWORD`):
 
 | Email | Role |
 |---|---|
-| demo@splec.dev | Company Owner |
-| priya.pm@demo.splec.dev | Project Manager |
-| rahul.lead@demo.splec.dev | Team Lead |
-| sneha.dev@demo.splec.dev · arjun.dev@demo.splec.dev · kavya.design@demo.splec.dev | Employee |
-| vikram.finance@demo.splec.dev | Finance Manager |
-| ananya.sales@demo.splec.dev | Sales Manager |
-| client@demo.splec.dev | Client portal user (Zenith Retail) — opens at `/portal` |
+| demo@demo.elqyra.com | Company Owner |
+| priya.pm@demo.elqyra.com | Project Manager |
+| rahul.lead@demo.elqyra.com | Team Lead |
+| sneha.dev@demo.elqyra.com · arjun.dev@demo.elqyra.com · kavya.design@demo.elqyra.com | Employee |
+| vikram.finance@demo.elqyra.com | Finance Manager |
+| ananya.sales@demo.elqyra.com | Sales Manager |
+| client@demo.elqyra.com | Client portal user (Zenith Retail) — opens at `/portal` |
 
-Platform Super Admin: `admin@splec.dev` (owner of the real, empty **Splec Developers** company).
+Platform Super Admin: `admin@elqyra.com` (owner of the real, empty **Elqyra** company).
 The seed gives the platform admin's companies (Enterprise) and the demo company an open-ended plan instead of the 14-day
 trial; companies that sign up still start with the trial.
 
 ## Share it with others (free)
 
 **Live deployment:** <https://splec-business-suite.onrender.com> (Render free tier — after 15 idle minutes the first visit
-takes about a minute to wake the server). Click **Explore the demo company**, or sign in as `client@demo.splec.dev` /
-`SplecDemo@2026` to see the client portal. Every push to `main` redeploys it; add `[skip render]` to a commit message to skip.
+takes about a minute to wake the server). It has no demo company: sign in, or register your own company. Every push to
+`main` redeploys it; add `[skip render]` to a commit message to skip.
 
 
 - **Quick, temporary:** `npm run demo` (in Terminal) runs everything and prints a public HTTPS link. It works while your computer is

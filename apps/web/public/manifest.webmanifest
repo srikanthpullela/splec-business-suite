@@ -1,13 +1,15 @@
 {
-  "name": "Splec Business Suite",
-  "short_name": "Splec",
+  "name": "Elqyra",
+  "short_name": "Elqyra",
   "description": "One platform. Multiple businesses. Connected tools. Complete visibility.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#5b3fe0",
+  "background_color": "#0A2A33",
+  "theme_color": "#0A2A33",
   "icons": [
-    { "src": "/splec-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/elqyra-mark-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
   ]
 }

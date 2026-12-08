@@ -25,7 +25,7 @@ describe('initials', () => {
   });
 
   it('handles single words and empty input', () => {
-    expect(initials('splec')).toBe('S');
+    expect(initials('elqyra')).toBe('E');
     expect(initials('')).toBe('?');
     expect(initials(undefined)).toBe('?');
   });

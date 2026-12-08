@@ -11,7 +11,7 @@ import { listQuerySchema } from './common';
 export const WEBHOOK_PING_EVENT = 'webhook.ping';
 export const WEBHOOK_ALL_EVENTS = '*';
 export const WEBHOOK_SECRET_PREFIX = 'whsec_';
-export const WEBHOOK_SIGNATURE_HEADER = 'X-Splec-Signature';
+export const WEBHOOK_SIGNATURE_HEADER = 'X-Elqyra-Signature';
 
 // ───────────────────────────── Webhooks ─────────────────────────────
 

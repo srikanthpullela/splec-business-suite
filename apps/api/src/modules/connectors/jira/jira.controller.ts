@@ -24,14 +24,14 @@ export class JiraController {
     return this.jira.projectsList();
   }
 
-  /** Jira projects already imported into Splec. */
+  /** Jira projects already imported into Elqyra. */
   @Get('imports')
   @RequirePermissions('integrations.view')
   imports() {
     return this.jira.imports();
   }
 
-  /** Imports a Jira project's issues into a new or existing Splec project (re-imports update, never duplicate). */
+  /** Imports a Jira project's issues into a new or existing Elqyra project (re-imports update, never duplicate). */
   @Post('import')
   @HttpCode(200)
   @RequirePermissions('integrations.manage')

@@ -52,7 +52,7 @@ function parseJson(body: Buffer): Record<string, unknown> | null {
   }
 }
 
-/** `payload.payment.entity` of a Razorpay event, when it has the fields Splec relies on. */
+/** `payload.payment.entity` of a Razorpay event, when it has the fields Elqyra relies on. */
 function paymentEntityOf(event: Record<string, unknown>): RazorpayPaymentEntity | null {
   const entity = (event.payload as { payment?: { entity?: unknown } } | undefined)?.payment?.entity as
     Record<string, unknown> | undefined;
@@ -130,7 +130,7 @@ export class RazorpayWebhooksService {
               },
               status: 'FAILED',
               error: signature
-                ? 'Signature mismatch — make sure the webhook secret in Splec matches the one in Razorpay'
+                ? 'Signature mismatch — make sure the webhook secret in Elqyra matches the one in Razorpay'
                 : 'Missing X-Razorpay-Signature header',
               processedAt: new Date(),
             },
@@ -258,13 +258,13 @@ export class RazorpayWebhooksService {
     event: Record<string, unknown>,
   ): Promise<{ status: WebhookStatus; error: string | null }> {
     if (!eventType || !(RAZORPAY_WEBHOOK_EVENTS as readonly string[]).includes(eventType)) {
-      return { status: 'IGNORED', error: `Event ${eventType ?? '(none)'} is not used by Splec` };
+      return { status: 'IGNORED', error: `Event ${eventType ?? '(none)'} is not used by Elqyra` };
     }
     const payment = paymentEntityOf(event);
     if (!payment) return { status: 'FAILED', error: 'The event has no usable payment entity' };
     if (!payment.order_id) return { status: 'IGNORED', error: 'The payment is not linked to an order' };
     const order = await this.payments.findOrderByGatewayId(tenantId, payment.order_id);
-    if (!order) return { status: 'IGNORED', error: `No Splec payment order matches ${payment.order_id}` };
+    if (!order) return { status: 'IGNORED', error: `No Elqyra payment order matches ${payment.order_id}` };
 
     if (eventType === 'payment.failed') {
       const r = await this.payments.recordFailedAttempt(tenantId, order, payment);

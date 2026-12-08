@@ -5,7 +5,7 @@
 
 ## Context
 
-Splec spans many business domains (auth, CRM, projects, tasks, finance, integrations, AI…) that
+Elqyra spans many business domains (auth, CRM, projects, tasks, finance, integrations, AI…) that
 share one connected data model: a lead becomes a client, a client owns projects, projects own tasks
 and invoices. The team is small, the first deployment target is a single free-tier web service
 (no Redis, one Postgres), and features must ship in phases. Cross-domain transactions (e.g. lead

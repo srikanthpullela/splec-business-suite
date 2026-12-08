@@ -39,7 +39,7 @@ export class JiraClient {
       headers: {
         Accept: 'application/json',
         Authorization: `Basic ${Buffer.from(`${creds.email}:${creds.apiToken}`, 'utf8').toString('base64')}`,
-        'User-Agent': 'Splec-Business-Suite',
+        'User-Agent': 'Elqyra-Business-Suite',
       },
     });
   }

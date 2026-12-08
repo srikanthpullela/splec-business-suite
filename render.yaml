@@ -1,5 +1,6 @@
-# Render Blueprint — one free web service (API + web app). The database is Neon's free tier, which has
-# no expiry (Render's free Postgres expires after 30 days) — setup in docs/12-deployment.md.
+# Render Blueprint for Elqyra Business Suite — one free web service (API + web app). The database is
+# Neon's free tier, which has no expiry (Render's free Postgres expires after 30 days) — setup in
+# docs/12-deployment.md.
 # Deploy: Render dashboard → New → Blueprint → select this repo → enter DATABASE_URL, DIRECT_DATABASE_URL
 # and SEED_ADMIN_PASSWORD → Apply.
 # Free tier notes (docs/12-deployment.md): the web service sleeps after 15 min without traffic
@@ -36,16 +37,18 @@ services:
         generateValue: true
       - key: SEED_ON_START
         value: "true"
+      # No demo company on the live site. Set both to "true" to seed "Nimbus Digital (Demo)" and show
+      # "Explore the demo company" (demo users share SEED_DEMO_PASSWORD, default ElqyraDemo@2026).
       - key: SEED_DEMO_DATA
-        value: "true"
+        value: "false"
       - key: DEMO_LOGIN_ENABLED
-        value: "true"
+        value: "false"
       - key: SEED_ADMIN_EMAIL
-        value: admin@splec.dev
-      # Your platform-admin password (admin@splec.dev).
+        value: admin@elqyra.com
+      # Your platform-admin password (admin@elqyra.com); used only when the seed creates that user.
       - key: SEED_ADMIN_PASSWORD
         sync: false
-      # Optional, add later in the dashboard: SEED_DEMO_PASSWORD (default SplecDemo@2026),
-      # SMTP_URL (e.g. smtp://user:pass@smtp-relay.brevo.com:2525) to send real email.
+      # Optional, add later in the dashboard: SMTP_URL (e.g. smtp://user:pass@smtp-relay.brevo.com:2525)
+      # to send real email.
       - key: MAIL_FROM
-        value: "Splec Business Suite <no-reply@splec.dev>"
+        value: "Elqyra <no-reply@elqyra.com>"

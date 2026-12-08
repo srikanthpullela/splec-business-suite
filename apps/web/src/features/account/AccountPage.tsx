@@ -34,7 +34,7 @@ export default function AccountPage() {
     <div className="mx-auto max-w-4xl">
       <PageHeader title="Account settings" description="Manage your personal profile and how you sign in. These settings apply across all your companies." />
       <div className="space-y-10">
-        <Section id="profile" title="Profile" description="Your name as teammates see it across Splec.">
+        <Section id="profile" title="Profile" description="Your name as teammates see it across Elqyra.">
           <ProfileCard />
         </Section>
         <Section id="security" title="Password" description="Use a strong password you don’t use anywhere else.">

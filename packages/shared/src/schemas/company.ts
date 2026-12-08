@@ -33,7 +33,7 @@ const urlSchema = z
 const hexColorSchema = z
   .string()
   .trim()
-  .regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour like #5b3fd9');
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour like #0f3b45');
 
 const prefixSchema = z
   .string()

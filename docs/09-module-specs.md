@@ -324,13 +324,13 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
   ```mermaid
   sequenceDiagram
     participant C as Client (payer)
-    participant S as Splec API
+    participant S as Elqyra API
     participant G as Razorpay
     C->>S: GET /public/pay/:token (invoice summary)
     C->>S: POST /public/pay/:token/order
     S->>G: create order (balance due in paise, notes = tenant and invoice ids)
     G-->>S: order_id (stored in payment_orders, reused for a short time)
-    C->>G: hosted Checkout (UPI / card / net banking) — card data never touches Splec
+    C->>G: hosted Checkout (UPI / card / net banking) — card data never touches Elqyra
     C->>S: POST /public/pay/:token/verify (order id, payment id, signature)
     S->>S: verify Checkout signature, fetch payment from Razorpay, record once
     G->>S: POST /webhooks/razorpay/:connectionId (X-Razorpay-Signature)
@@ -402,7 +402,7 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
     `X-GitHub-Delivery`, links commits and pull requests to tasks by key (regex on branch names,
     commit messages, PR titles/bodies, resolved within the tenant by project code + number), and
     records workflow runs as the project's CI status. Every write is an idempotent upsert on
-    `external_links`. **Splec never triggers deployments.**
+    `external_links`. **Elqyra never triggers deployments.**
   - `JiraConnector` — Jira Cloud site URL + account email + **API token** (passwords never
     accepted; validated against `/rest/api/3/myself`; encrypted). `JiraService` imports selected
     projects and issues (type/status/priority/due date mapping, epics/parents within the project,
@@ -410,7 +410,7 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
     re-imports and syncs update instead of duplicating, and runs incremental syncs from a
     watermark with a small overlap. Jira is the source of truth for mapped fields.
   - Shared `http.ts` client — timeouts, 429 retries honouring `Retry-After`, safe error mapping
-    (never returns 401, which would sign the user out of Splec).
+    (never returns 401, which would sign the user out of Elqyra).
 - **Database tables:** `integration_connections`, `repository_links`, `external_links`,
   `inbound_webhook_events`; Planned `deployments`.
 - **API endpoints:** `/integrations/:provider/connect`, `/integrations/connections/:id`,
@@ -542,9 +542,9 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 ## 22. SaaS Subscription & Billing
 
 - **Status:** MVP (plans, 14-day Professional trial, subscription page, plan change recorded,
-  employee/project limits). Payment collection, invoices for Splec, dunning, usage metering for
+  employee/project limits). Payment collection, invoices for Elqyra, dunning, usage metering for
   storage/integrations: Planned (P8).
-- **Purpose:** Commercialise Splec itself — separate from each company's own invoicing.
+- **Purpose:** Commercialise Elqyra itself — separate from each company's own invoicing.
 - **Frontend screens:** Subscription page (plan, trial countdown, usage vs limits, plan cards).
 - **Backend services:** `SubscriptionService`, `PlanLimitsService` (checks before create),
   `TrialJob` (trial end → status update + notifications); Planned `SaaSBillingService`

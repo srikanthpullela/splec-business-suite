@@ -17,12 +17,12 @@ const envSchema = z.object({
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).default(30),
   SMTP_URL: z.string().optional().default(''),
-  MAIL_FROM: z.string().default('Splec Business Suite <no-reply@splec.local>'),
+  MAIL_FROM: z.string().default('Elqyra <no-reply@elqyra.com>'),
   WEB_DIST_DIR: z.string().optional(),
   OUTBOX_POLL_MS: z.coerce.number().int().min(0).default(2000),
   LOG_EMAILS: bool,
   DEMO_LOGIN_ENABLED: bool,
-  DEMO_LOGIN_EMAIL: z.string().default('demo@splec.dev'),
+  DEMO_LOGIN_EMAIL: z.string().default('demo@demo.elqyra.com'),
   REGISTRATION_ENABLED: z
     .enum(['true', 'false'])
     .optional()

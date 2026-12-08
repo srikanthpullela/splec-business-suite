@@ -2,7 +2,7 @@
   "name": "splec-business-suite",
   "version": "0.1.0",
   "private": true,
-  "description": "Splec Business Suite — multi-tenant SaaS business operating system",
+  "description": "Elqyra Business Suite — multi-tenant SaaS business operating system",
   "workspaces": [
     "packages/*",
     "apps/*"

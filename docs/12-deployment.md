@@ -1,6 +1,6 @@
 # 12 · Deployment & sharing
 
-Splec Business Suite ships as **one service**: the NestJS API serves `/api/*` and the built React app for every other route.
+Elqyra Business Suite ships as **one service**: the NestJS API serves `/api/*` and the built React app for every other route.
 You need two things: that service and a **PostgreSQL 14+** database. Everything below works on free tiers.
 
 > Redis/BullMQ is not required — background work uses the PostgreSQL outbox (see [ADR-0003](adr/0003-postgres-outbox-before-redis-bullmq.md)).
@@ -15,7 +15,7 @@ npm ci
 npm run db:start                # terminal 1 — embedded PostgreSQL 17 on :54329 (data in .local/pgdata)
 cp apps/api/.env.example apps/api/.env      # already present in this repo checkout
 npm run db:migrate -w @splec/api            # schema + Row-Level Security policies
-npm run db:seed -w @splec/api               # platform admin, "Splec Developers", demo company
+npm run db:seed -w @splec/api               # platform admin, "Elqyra" company, demo company
 npm run dev                     # terminal 2 — API :4000 + web :5173 (Vite proxies /api)
 ```
 
@@ -105,15 +105,17 @@ compute size at 0.25 CU so the hours last.
 6. **New → Blueprint** → connect GitHub → give Render access to this repository (*Only select repositories* is fine) →
    select it. Render reads `render.yaml` and lists one web service (`splec-business-suite`).
 7. Enter `DATABASE_URL` and `DIRECT_DATABASE_URL` (step 4) and **`SEED_ADMIN_PASSWORD`** — your password for
-   `admin@splec.dev` (10+ characters with upper- and lower-case letters and a number). Other secrets are generated
+   `admin@elqyra.com` (10+ characters with upper- and lower-case letters and a number). Other secrets are generated
    automatically.
 8. Click **Apply**. The first build and deploy take about 5–10 minutes (`npm ci --include=dev && npm run build`, then
-   `prisma migrate deploy`; the server starts listening first and creates the demo company in the background).
-9. Open `https://splec-business-suite.onrender.com` (Render adds a suffix if the name is taken) → click
-   **Explore the demo company**, or sign in as `admin@splec.dev`. Every push to `main` redeploys automatically.
+   `prisma migrate deploy`; the server starts listening first and runs the seed in the background).
+9. Open `https://splec-business-suite.onrender.com` (Render adds a suffix if the name is taken) and sign in as
+   `admin@elqyra.com`. Every push to `main` redeploys automatically.
 
-Optional environment variables (service → *Environment*): `SEED_DEMO_PASSWORD` (default `SplecDemo@2026`), `SMTP_URL` (e.g.
-`smtp://USER:KEY@smtp-relay.brevo.com:2525`) and `MAIL_FROM` for real email, `DEMO_LOGIN_ENABLED=false` to hide the demo button.
+The Blueprint seeds no demo company (`SEED_DEMO_DATA` and `DEMO_LOGIN_ENABLED` are `"false"`). Set both to `"true"` in
+`render.yaml` to add **Nimbus Digital (Demo)** and the **Explore the demo company** button (demo users share
+`SEED_DEMO_PASSWORD`, default `ElqyraDemo@2026`). Optional environment variables (service → *Environment*): `SMTP_URL`
+(e.g. `smtp://USER:KEY@smtp-relay.brevo.com:2525`) and `MAIL_FROM` for real email.
 
 #### Move an existing Render database to Neon
 
@@ -143,13 +145,13 @@ and the *Session/direct* URL (port 5432) for `DIRECT_DATABASE_URL`.
 ### C. Docker
 
 ```bash
-docker build -t splec-suite .
+docker build -t elqyra-suite .
 docker run -p 4000:4000 \
   -e DATABASE_URL=... -e DIRECT_DATABASE_URL=... \
   -e JWT_ACCESS_SECRET=$(openssl rand -base64 48) -e ENCRYPTION_KEY=$(openssl rand -base64 32) \
   -e APP_URL=https://your-domain -e CORS_ORIGINS=https://your-domain \
   -e SEED_ON_START=true -e SEED_ADMIN_PASSWORD='...' -e DEMO_LOGIN_ENABLED=true \
-  splec-suite
+  elqyra-suite
 ```
 
 ## 3. Environment variables
@@ -165,11 +167,11 @@ docker run -p 4000:4000 \
 | `CORS_ORIGINS` | prod | `RENDER_EXTERNAL_URL` | Comma-separated allowed origins (same-origin deploys don't need more) |
 | `PORT` | | `4000` | HTTP port |
 | `SMTP_URL` | | empty | e.g. `smtps://user:pass@smtp-relay.brevo.com:465`. Without it, emails (verification, reset, invites) are written to the server log; admins can still copy invite links in the UI. |
-| `MAIL_FROM` | | `Splec Business Suite <no-reply@splec.local>` | Sender |
+| `MAIL_FROM` | | `Elqyra <no-reply@elqyra.com>` | Sender |
 | `SEED_ON_START` | | `false` | Run the idempotent seed at boot |
-| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | | `admin@splec.dev` / generated | Platform Super Admin (owner of "Splec Developers") |
-| `SEED_DEMO_DATA` / `SEED_DEMO_PASSWORD` | | `true` / `SplecDemo@2026` | Demo company "Nimbus Digital (Demo)" + demo users |
-| `DEMO_LOGIN_ENABLED` | | `false` | Shows **Explore the demo company** (signs in to the demo tenant only) |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | | `admin@elqyra.com` / generated | Platform Super Admin (owner of the "Elqyra" company). The password is only used when the seed creates the admin. If no user has this email but a platform admin exists, the seed uses that admin and creates no second admin or company. |
+| `SEED_DEMO_DATA` / `SEED_DEMO_PASSWORD` | | `true` / `ElqyraDemo@2026` | Demo company "Nimbus Digital (Demo)" + demo users (`render.yaml` sets `false`) |
+| `DEMO_LOGIN_ENABLED` / `DEMO_LOGIN_EMAIL` | | `false` / `demo@demo.elqyra.com` | Shows **Explore the demo company**, which signs in as `DEMO_LOGIN_EMAIL` to the demo tenant only |
 | `REGISTRATION_ENABLED` | | `true` | Self-service company sign-up |
 | `ACCESS_TOKEN_TTL_SECONDS` / `REFRESH_TOKEN_TTL_DAYS` | | `900` / `30` | Session lifetimes |
 | `OUTBOX_POLL_MS` | | `2000` | Event dispatcher poll interval (`0` disables) |

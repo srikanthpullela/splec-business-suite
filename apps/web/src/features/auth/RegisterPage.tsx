@@ -90,7 +90,7 @@ export default function RegisterPage() {
         company: { ...rest.company, industry: rest.company.industry || undefined },
         acceptTerms: true,
       });
-      toast.success(`Welcome to Splec, ${session.user.firstName}!`, {
+      toast.success(`Welcome to Elqyra, ${session.user.firstName}!`, {
         description: session.subscription?.status === 'TRIALING'
           ? `Your ${session.subscription.planName} trial has started.`
           : 'Your workspace is ready.',
@@ -124,7 +124,7 @@ export default function RegisterPage() {
         </div>
         <AuthHeading
           title="Sign-ups are closed"
-          description="New company registration isn’t open on this server. If your team already uses Splec, ask your company admin to invite you."
+          description="New company registration isn’t open on this server. If your team already uses Elqyra, ask your company admin to invite you."
         />
         <Alert variant="info" className="mb-6">
           Already invited? Open the link in your invitation email to join your company.

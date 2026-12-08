@@ -4,7 +4,7 @@ import { Crown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { describeSubscription } from '@/lib/subscription';
 import { cn } from '@/lib/utils';
-import { SplecLogo, SplecMark } from '@/components/brand';
+import { ElqyraLogo, ElqyraMark } from '@/components/brand';
 import { Tooltip } from '@/components/ui/tooltip';
 import { filterNavigation, NAV_SECTIONS, type NavItem } from '../navigation';
 
@@ -28,15 +28,16 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onNavigate, mobi
   );
 
   return (
-    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+    // `dark` scope: the sidebar is night in both themes, so its contents use the dark-theme tokens.
+    <div className="dark flex h-full flex-col bg-sidebar text-sidebar-foreground [color-scheme:dark]">
       <div className={cn('flex h-14 shrink-0 items-center border-b border-sidebar-border', collapsed ? 'justify-center px-2' : 'justify-between px-4')}>
         <Link
           to="/dashboard"
           onClick={onNavigate}
           className="rounded-md text-sidebar-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label="Splec Business Suite — go to dashboard"
+          aria-label="Elqyra — go to dashboard"
         >
-          {collapsed ? <SplecMark className="size-7" /> : <SplecLogo />}
+          {collapsed ? <ElqyraMark className="size-8" decorative /> : <ElqyraLogo />}
         </Link>
         {!mobile && !collapsed && onToggleCollapsed && (
           <Tooltip content="Collapse sidebar" side="right">
@@ -56,7 +57,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onNavigate, mobi
         {sections.map((section, si) => (
           <div key={section.id} className={cn(si > 0 && (collapsed ? 'mt-2 border-t border-sidebar-border pt-2' : 'mt-5'))}>
             {!collapsed && (
-              <h2 className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-muted">{section.label}</h2>
+              <h2 className="mb-1 px-2 font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-muted">{section.label}</h2>
             )}
             <ul className="space-y-0.5">
               {section.items.map((item) => (

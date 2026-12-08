@@ -519,16 +519,16 @@ Each delivery is an HTTP `POST` of the event envelope as JSON with headers:
 | Header | Value |
 |---|---|
 | `Content-Type` | `application/json` |
-| `User-Agent` | `Splec-Webhooks/1.0` |
-| `X-Splec-Event` | event type, e.g. `invoice.issued` |
-| `X-Splec-Delivery` | `webhook_deliveries.id` (unique per endpoint + event) |
-| `X-Splec-Signature` | `t=<unix seconds>,v1=<hex(HMAC_SHA256(secret, t + "." + rawBody))>` |
+| `User-Agent` | `Elqyra-Webhooks/1.0` |
+| `X-Elqyra-Event` | event type, e.g. `invoice.issued` |
+| `X-Elqyra-Delivery` | `webhook_deliveries.id` (unique per endpoint + event) |
+| `X-Elqyra-Signature` | `t=<unix seconds>,v1=<hex(HMAC_SHA256(secret, t + "." + rawBody))>` |
 
 Delivery rules: 10-s timeout; 2xx = success; otherwise retried with exponential backoff
 (≈ 1 min, 5 min, 30 min, 2 h, 6 h …) up to N attempts, then `FAILED`. Redirects are not followed.
 Target URLs resolving to private/loopback/link-local ranges are rejected (SSRF protection) outside
 development. The same event is never delivered twice to an endpoint as a *new* delivery
-(`UNIQUE(endpoint_id, event_id)`); retries reuse the same `X-Splec-Delivery` id — receivers should
+(`UNIQUE(endpoint_id, event_id)`); retries reuse the same `X-Elqyra-Delivery` id — receivers should
 de-duplicate on it.
 
 ### Verifying a signature (Node.js)
@@ -538,11 +538,11 @@ import crypto from 'node:crypto';
 import express from 'express';
 
 const app = express();
-const SECRET = process.env.SPLEC_WEBHOOK_SECRET; // shown once when the endpoint was created
+const SECRET = process.env.ELQYRA_WEBHOOK_SECRET; // shown once when the endpoint was created
 const TOLERANCE_SECONDS = 300;
 
-app.post('/splec-webhook', express.raw({ type: 'application/json' }), (req, res) => {
-  const header = req.get('X-Splec-Signature') ?? '';
+app.post('/elqyra-webhook', express.raw({ type: 'application/json' }), (req, res) => {
+  const header = req.get('X-Elqyra-Signature') ?? '';
   const parts = Object.fromEntries(header.split(',').map((kv) => kv.split('=', 2)));
   const t = Number(parts.t);
   const received = parts.v1 ?? '';
@@ -561,10 +561,10 @@ app.post('/splec-webhook', express.raw({ type: 'application/json' }), (req, res)
     crypto.timingSafeEqual(Buffer.from(received, 'hex'), Buffer.from(expected, 'hex'));
   if (!ok) return res.status(401).send('invalid signature');
 
-  const deliveryId = req.get('X-Splec-Delivery');
+  const deliveryId = req.get('X-Elqyra-Delivery');
   // if (alreadyProcessed(deliveryId)) return res.sendStatus(200);  // idempotency
   const event = JSON.parse(req.body.toString('utf8'));
-  console.log('Splec event', event.type, event.id, deliveryId);
+  console.log('Elqyra event', event.type, event.id, deliveryId);
   res.sendStatus(200); // respond fast; do heavy work asynchronously
 });
 

@@ -24,7 +24,7 @@ function mondayOf(d: Date) {
   return new Date(d.getTime() - diff * DAY);
 }
 
-export const DEMO_CLIENT_EMAIL = 'client@demo.splec.dev';
+export const DEMO_CLIENT_EMAIL = 'client@demo.elqyra.com';
 
 interface TaskRef {
   id: string;

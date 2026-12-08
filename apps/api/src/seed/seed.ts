@@ -5,7 +5,9 @@
  *
  * 1. Ensures SaaS plans exist.
  * 2. Ensures the Platform Super Admin (SEED_ADMIN_EMAIL) exists and owns the real
- *    "Splec Developers" company (created empty — it's a real tenant, not demo data).
+ *    "Elqyra" company (created empty — it's a real tenant, not demo data). If no user has
+ *    SEED_ADMIN_EMAIL but a platform admin already exists, that admin is used instead, so
+ *    changing either email never creates a second admin and company (see seed-admin.ts).
  * 3. When SEED_DEMO_DATA=true, creates the clearly-labelled demo company
  *    "Nimbus Digital (Demo)" (tenants.is_demo = true) with realistic sample data and
  *    demo users that share SEED_DEMO_PASSWORD, so people you share the app with can
@@ -26,6 +28,7 @@ import { Db } from '../core/db/db.service';
 import { CompaniesService } from '../modules/companies/companies.service';
 import { ensureComplimentaryPlans } from './complimentary-plans';
 import { seedDemoData } from './demo-data';
+import { findSeedAdmin } from './seed-admin';
 
 function loadDotEnv(file = path.resolve(process.cwd(), '.env')) {
   if (!fs.existsSync(file)) return;
@@ -64,15 +67,20 @@ async function seed() {
   await companies.ensurePlans();
 
   // ── Platform admin + real company ──────────────────────────────
-  const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@splec.dev').toLowerCase();
-  let admin = await db.prisma.user.findUnique({ where: { email: adminEmail } });
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@elqyra.com').toLowerCase();
+  const found = await findSeedAdmin(db.prisma, adminEmail);
+  let admin = found.admin;
   let generatedAdminPassword: string | null = null;
-  if (!admin) {
+  if (admin && found.fallback) {
+    console.warn(
+      `⚠ No user has SEED_ADMIN_EMAIL (${adminEmail}), so the seed uses the existing platform admin ${admin.email} instead of creating another admin and company. Make the two emails match to silence this warning.`,
+    );
+  } else if (!admin) {
     const pwd = process.env.SEED_ADMIN_PASSWORD || (generatedAdminPassword = strongPassword());
     admin = await db.prisma.user.create({
       data: {
         email: adminEmail,
-        firstName: 'Splec',
+        firstName: 'Elqyra',
         lastName: 'Admin',
         passwordHash: await passwords.hash(pwd),
         platformRole: 'SUPER_ADMIN',
@@ -87,11 +95,21 @@ async function seed() {
     await db.transaction(async (tx) => {
       const { tenant } = await companies.provisionTenant(tx, {
         userId: admin!.id,
-        company: { name: 'Splec Developers', businessType: 'SOFTWARE_DEVELOPMENT', country: 'IN', currency: 'INR', timezone: 'Asia/Kolkata' },
+        company: { name: 'Elqyra', businessType: 'SOFTWARE_DEVELOPMENT', country: 'IN', currency: 'INR', timezone: 'Asia/Kolkata' },
       });
       await tx.companyProfile.update({
         where: { tenantId: tenant.id },
-        data: { legalName: 'Splec Developers', state: 'Karnataka', stateCode: '29', city: 'Bengaluru', invoicePrefix: 'SPL' },
+        data: {
+          legalName: 'Elqyra',
+          email: 'info@elqyra.com',
+          website: 'https://elqyra.com',
+          logoUrl: 'https://elqyra.com/assets/elqyra-logo.png',
+          brandColor: '#0f3b45',
+          state: 'Karnataka',
+          stateCode: '29',
+          city: 'Bengaluru',
+          invoicePrefix: 'ELQ',
+        },
       });
       await tx.user.update({ where: { id: admin!.id }, data: { lastTenantId: tenant.id } });
     }, { timeoutMs: 120_000 });
@@ -100,7 +118,7 @@ async function seed() {
   // ── Demo company ───────────────────────────────────────────────
   let demoSummary: string | null = null;
   if ((process.env.SEED_DEMO_DATA ?? 'true') === 'true') {
-    demoSummary = await seedDemoData(app, process.env.SEED_DEMO_PASSWORD || 'SplecDemo@2026');
+    demoSummary = await seedDemoData(app, process.env.SEED_DEMO_PASSWORD || 'ElqyraDemo@2026');
   }
 
   // ── Open-ended plans for the operator's and demo companies ─────
@@ -109,7 +127,7 @@ async function seed() {
   await app.close();
 
   console.log('\n✔ Seed complete');
-  console.log(`  Platform admin: ${adminEmail}${generatedAdminPassword ? `  password: ${generatedAdminPassword}  (shown once — change it after signing in)` : ''}`);
+  console.log(`  Platform admin: ${admin.email}${generatedAdminPassword ? `  password: ${generatedAdminPassword}  (shown once — change it after signing in)` : ''}`);
   if (complimentary.length) console.log(`  Trial replaced with an open-ended plan: ${complimentary.join(', ')}`);
   if (demoSummary) console.log(demoSummary);
 }

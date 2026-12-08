@@ -826,7 +826,7 @@ planned earlier and are now implemented: `quotations`, `quotation_items`, `payme
 | `payment_gateway_accounts` | P3 remainder | Dedicated per-gateway account table if multiple gateways per company are needed (Razorpay keys currently live encrypted in `integration_connections`) |
 | `attendance` | P4 remainder | id, tenant_id, membership_id, date, check_in_at, check_out_at, status, source |
 | `leave_requests` | P4 remainder | id, tenant_id, membership_id, type, start_date, end_date, days, reason, status, approver_id |
-| `deployments` | P4 remainder | id, tenant_id, project_id, release_id, environment, status, commit_sha, deployed_at, source (Splec never triggers deployments; records only) |
+| `deployments` | P4 remainder | id, tenant_id, project_id, release_id, environment, status, commit_sha, deployed_at, source (Elqyra never triggers deployments; records only) |
 | `workflows`, `workflow_statuses`, `workflow_transitions` | P4 remainder | Configurable per-project task workflows (see ADR 0006) |
 | `folders` | P5 remainder | id, tenant_id, parent_id, name, project_id / client_id, visibility |
 | `documents` | P5 remainder | id, tenant_id, folder_id, name, mime_type, size_bytes, current_version_id, project_id, client_id, client_visible |

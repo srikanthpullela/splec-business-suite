@@ -2,7 +2,7 @@ const MAX_LEN = 10;
 
 /**
  * Suggests a project code from its name: initials of the words ("Website Revamp" → "WR"),
- * or the first letters of a single word ("Splec" → "SPL"). Always 2–10 chars, starts with a letter.
+ * or the first letters of a single word ("Elqyra" → "ELQ"). Always 2–10 chars, starts with a letter.
  */
 export function suggestProjectCode(name: string): string {
   const words = name

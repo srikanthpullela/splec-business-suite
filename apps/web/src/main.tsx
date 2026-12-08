@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/inter';
+import '@fontsource-variable/public-sans';
+import '@fontsource-variable/familjen-grotesk';
 import './index.css';
 import { AppProviders } from './app/providers';
 import { AppRouter } from './app/router';

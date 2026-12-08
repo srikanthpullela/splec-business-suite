@@ -80,7 +80,7 @@ const C = {
   success: '#047857',
   danger: '#b91c1c',
 };
-const DEFAULT_BRAND = '#5b3fd9';
+const DEFAULT_BRAND = '#0f3b45';
 const PAGE_MARGIN_X = 36;
 
 const label = (text: string, alignment: 'left' | 'right' = 'left'): Node => ({
@@ -507,8 +507,8 @@ export function buildPdfDefinition(m: PdfDocumentModel): Node {
       title: m.info.title,
       subject: m.info.subject ?? m.info.title,
       author: m.seller.name,
-      creator: 'Splec Business Suite',
-      producer: 'Splec Business Suite',
+      creator: 'Elqyra Business Suite',
+      producer: 'Elqyra Business Suite',
     },
     defaultStyle: { font: 'Roboto', fontSize: 8.5, color: C.text, lineHeight: 1.15 },
     ...(m.watermark ? { watermark: { text: m.watermark, color: '#9ca3af', opacity: 0.12, bold: true } } : {}),

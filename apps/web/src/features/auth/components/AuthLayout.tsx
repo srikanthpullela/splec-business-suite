@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Blocks, Building, LayoutDashboard } from 'lucide-react';
-import { SplecLogo, SplecMark } from '@/components/brand';
+import { ElqyraLogo } from '@/components/brand';
 import { cn } from '@/lib/utils';
 
 const VALUE_POINTS = [
@@ -36,8 +36,8 @@ export function AuthLayout({ children, aside, wide }: AuthLayoutProps) {
       <BrandPanel />
       <div className="flex min-h-dvh flex-col">
         <div className="flex items-center justify-between gap-4 px-6 py-5 sm:px-10">
-          <Link to="/login" className="rounded-md lg:invisible" aria-label="Splec Business Suite">
-            <SplecLogo />
+          <Link to="/login" className="rounded-md lg:invisible" aria-label="Elqyra — sign in">
+            <ElqyraLogo />
           </Link>
           {aside && <div className="text-sm text-muted-foreground">{aside}</div>}
         </div>
@@ -45,7 +45,7 @@ export function AuthLayout({ children, aside, wide }: AuthLayoutProps) {
           <div className={cn('w-full animate-fade-in', wide ? 'max-w-lg' : 'max-w-sm')}>{children}</div>
         </main>
         <footer className="px-6 pb-6 text-center text-xs text-muted-foreground sm:px-10">
-          © {new Date().getFullYear()} Splec · <a className="hover:text-foreground" href="mailto:support@splec.app">Support</a>
+          © {new Date().getFullYear()} Elqyra · <a className="hover:text-foreground" href="mailto:info@elqyra.com">Contact</a>
         </footer>
       </div>
     </div>
@@ -54,38 +54,33 @@ export function AuthLayout({ children, aside, wide }: AuthLayoutProps) {
 
 function BrandPanel() {
   return (
-    <aside className="brand-gradient relative hidden overflow-hidden text-white lg:flex lg:flex-col lg:justify-between lg:p-10 xl:p-14">
+    // A `dark` island in both themes: night background, white logo, mint accents (as on elqyra.com).
+    <aside className="brand-gradient dark relative hidden overflow-hidden text-white lg:flex lg:flex-col lg:justify-between lg:p-10 xl:p-14">
       <div aria-hidden className="bg-grid absolute inset-0 [mask-image:radial-gradient(ellipse_at_top_left,black_20%,transparent_70%)]" />
-      <div aria-hidden className="absolute -bottom-32 -right-24 size-[28rem] rounded-full bg-violet-400/20 blur-3xl" />
-      <div className="relative flex items-center gap-3">
-        <SplecMark className="size-9 shadow-lg shadow-black/20" />
-        <div className="leading-none">
-          <p className="text-lg font-semibold tracking-tight">Splec</p>
-          <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.16em] text-white/60">Business Suite</p>
-        </div>
-      </div>
+      <div aria-hidden className="absolute -bottom-32 -right-24 size-[28rem] rounded-full bg-mint/15 blur-3xl" />
+      <ElqyraLogo size="lg" descriptor className="relative" />
 
       <div className="relative max-w-lg space-y-10">
         <h2 className="text-3xl font-semibold leading-[1.15] tracking-tight xl:text-4xl">
           One platform. Multiple businesses.
-          <span className="block text-white/70">Connected tools. Complete visibility.</span>
+          <span className="block text-mint">Connected tools. Complete visibility.</span>
         </h2>
         <ul className="space-y-6">
           {VALUE_POINTS.map(({ icon: Icon, title, body }) => (
             <li key={title} className="flex gap-4">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15 backdrop-blur">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-mint ring-1 ring-white/12 backdrop-blur">
                 <Icon className="size-5" />
               </span>
               <div className="space-y-1">
                 <p className="font-medium">{title}</p>
-                <p className="text-sm leading-relaxed text-white/65">{body}</p>
+                <p className="text-sm leading-relaxed text-on-night">{body}</p>
               </div>
             </li>
           ))}
         </ul>
       </div>
 
-      <p className="relative text-xs text-white/50">Made for software teams, IT service companies and agencies.</p>
+      <p className="relative text-xs text-muted-foreground">Made for software teams, IT service companies and agencies.</p>
     </aside>
   );
 }

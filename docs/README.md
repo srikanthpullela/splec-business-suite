@@ -1,9 +1,9 @@
-# Splec Business Suite — Design & Architecture Documentation
+# Elqyra Business Suite — Design & Architecture Documentation
 
-Splec Business Suite is a multi-tenant SaaS "business operating system" for startups, software/IT
+Elqyra Business Suite is a multi-tenant SaaS "business operating system" for startups, software/IT
 service companies and agencies: CRM, projects, Jira-style tasks, people, finance & GST invoicing,
 payments, an integrations marketplace, client portal, reports, an AI assistant and SaaS
-subscriptions. The first customer is Splec Developers (India); the long-term market is businesses
+subscriptions. The first customer is Elqyra itself (India); the long-term market is businesses
 worldwide.
 
 > **Status legend used throughout these docs**

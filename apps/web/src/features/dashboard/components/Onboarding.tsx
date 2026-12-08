@@ -45,7 +45,7 @@ export function OnboardingCard({ data, onDismiss, className }: { data: Dashboard
           </div>
           <div>
             <h2 className="text-base font-semibold">Set up your workspace</h2>
-            <p className="text-sm text-muted-foreground">A few steps to get the most out of Splec. This list updates as you go.</p>
+            <p className="text-sm text-muted-foreground">A few steps to get the most out of Elqyra. This list updates as you go.</p>
           </div>
           <div className="space-y-1.5">
             <ProgressBar value={(done / steps.length) * 100} tone="success" label="Setup progress" />

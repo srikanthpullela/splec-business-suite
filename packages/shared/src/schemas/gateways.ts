@@ -10,7 +10,7 @@ import { listQuerySchema, uuidSchema } from './common';
 import type { ConnectIntegrationResultDto, IntegrationConnectionDto } from './platform';
 
 // Zod schemas & DTOs for online invoice payments (payment gateways — Razorpay first) and public pay links.
-// Shared by API validation and web forms. Card / UPI details never reach Splec: checkout is hosted by the gateway.
+// Shared by API validation and web forms. Card / UPI details never reach Elqyra: checkout is hosted by the gateway.
 
 // ───────────────────────────── Constants ─────────────────────────────
 

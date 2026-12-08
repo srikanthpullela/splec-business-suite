@@ -328,7 +328,7 @@ export const NAV_SECTIONS: NavSection[] = [
         'Subscriptions',
         Repeat,
         3,
-        'Track the software subscriptions your company pays for (separate from your Splec plan).',
+        'Track the software subscriptions your company pays for (separate from your Elqyra plan).',
         ['expenses.view'],
       ),
     ],
@@ -357,7 +357,7 @@ export const NAV_SECTIONS: NavSection[] = [
         description: 'Manage your active connections and sync status.',
         keywords: ['connections', 'sync'],
       },
-      soon('api', 'API Management', Code, 6, 'API keys and usage for building on Splec.', ['integrations.manage']),
+      soon('api', 'API Management', Code, 6, 'API keys and usage for building on Elqyra.', ['integrations.manage']),
       {
         id: 'webhooks',
         label: 'Webhooks',
@@ -410,7 +410,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Wallet,
         permissions: ['subscription.view'],
         status: 'live',
-        description: 'Your Splec plan, usage and billing.',
+        description: 'Your Elqyra plan, usage and billing.',
         keywords: ['plan', 'billing', 'upgrade', 'trial'],
       },
       {
@@ -456,7 +456,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Server,
         status: 'live',
         platformOnly: true,
-        description: 'All companies on Splec.',
+        description: 'All companies on Elqyra.',
         keywords: ['companies', 'customers'],
       },
       {

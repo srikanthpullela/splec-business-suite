@@ -42,16 +42,16 @@ describe('portal helpers', () => {
 
 const baseSession: AuthSession = {
   user: { id: 'u1', email: 'asha@acme.test', firstName: 'Asha', lastName: 'Rao', avatarUrl: null, emailVerified: true, mfaEnabled: false, isPlatformAdmin: false },
-  tenant: { id: 't1', name: 'Splec Studio', slug: 'splec', status: 'ACTIVE', isDemo: false, logoUrl: null, currency: 'INR', timezone: 'Asia/Kolkata' },
+  tenant: { id: 't1', name: 'Elqyra Studio', slug: 'elqyra-studio', status: 'ACTIVE', isDemo: false, logoUrl: null, currency: 'INR', timezone: 'Asia/Kolkata' },
   membership: { id: 'm1', roleId: 'r1', roleKey: 'client', roleName: 'Client', isOwner: false },
   permissions: ['portal.access'],
-  memberships: [{ membershipId: 'm1', tenantId: 't1', tenantName: 'Splec Studio', tenantSlug: 'splec', roleKey: 'client', roleName: 'Client', status: 'ACTIVE' }],
+  memberships: [{ membershipId: 'm1', tenantId: 't1', tenantName: 'Elqyra Studio', tenantSlug: 'elqyra-studio', roleKey: 'client', roleName: 'Client', status: 'ACTIVE' }],
   subscription: null,
 };
 
 const me: PortalMeDto = {
   client: { id: 'c1', name: 'Acme Corp' },
-  company: { name: 'Splec Studio', logoUrl: null, brandColor: '#0f766e', email: 'hello@splec.test', phone: null, website: null },
+  company: { name: 'Elqyra Studio', logoUrl: null, brandColor: '#0f766e', email: 'hello@elqyra.test', phone: null, website: null },
   user: { name: 'Asha Rao', firstName: 'Asha', email: 'asha@acme.test' },
   currency: 'INR',
   counts: { activeProjects: 1, unpaidInvoices: 1, pendingQuotes: 0, openRequests: 0 },
@@ -181,7 +181,7 @@ describe('PortalApp', () => {
     await waitFor(() => text().includes('INV/2026-27/0001'));
     expect(document.documentElement.style.getPropertyValue('--primary')).toBe('#0f766e');
     expect(document.querySelector('[aria-label="Notifications, 2 unread"]')).toBeTruthy();
-    expect(document.title).toBe('Overview · Splec Studio client portal');
+    expect(document.title).toBe('Overview · Elqyra Studio client portal');
   });
 
   it('shows team members a friendly “client view” notice', async () => {

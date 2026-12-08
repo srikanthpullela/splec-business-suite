@@ -1,4 +1,4 @@
-# Splec Business Suite — single-service image: NestJS API + built React SPA on one port.
+# Elqyra Business Suite — single-service image: NestJS API + built React SPA on one port.
 # Works on Render, Koyeb, Fly.io, Railway, Cloud Run, or any Docker host.
 
 FROM node:22-bookworm-slim AS build

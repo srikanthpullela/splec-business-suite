@@ -108,7 +108,7 @@ export default function GithubIntegrationPage() {
         onOpenChange={setConfirmDisconnect}
         destructive
         title="Disconnect GitHub?"
-        description="Splec deletes the stored token and every webhook secret, unlinks all repositories and removes the webhooks it created (best effort). Commits and pull requests already linked stay on tasks as history. Also revoke the token in your GitHub settings."
+        description="Elqyra deletes the stored token and every webhook secret, unlinks all repositories and removes the webhooks it created (best effort). Commits and pull requests already linked stay on tasks as history. Also revoke the token in your GitHub settings."
         confirmLabel="Disconnect"
         onConfirm={async () => {
           if (!connection) return;
@@ -152,7 +152,7 @@ function ConnectCard({ replacing, onDone }: { replacing?: boolean; onDone?: () =
       <CardHeader>
         <CardTitle>{replacing ? 'Replace the access token' : 'Connect GitHub'}</CardTitle>
         <CardDescription>
-          Splec uses a fine-grained personal access token. It's checked with GitHub, stored encrypted for your company only, and never shown again.
+          Elqyra uses a fine-grained personal access token. It's checked with GitHub, stored encrypted for your company only, and never shown again.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -335,7 +335,7 @@ function LinkedRepositoriesCard({ canManage, onLink }: { canManage: boolean; onL
         onOpenChange={(o) => !o && setPending(null)}
         destructive
         title={`Unlink ${pending?.repoFullName ?? 'repository'}?`}
-        description="Splec removes the webhook it created on GitHub (best effort) and stops receiving events. Commits and pull requests already linked stay on tasks."
+        description="Elqyra removes the webhook it created on GitHub (best effort) and stops receiving events. Commits and pull requests already linked stay on tasks."
         confirmLabel="Unlink"
         onConfirm={async () => {
           if (!pending) return;
@@ -358,7 +358,7 @@ function DeliveriesCard() {
     <Card>
       <CardHeader>
         <CardTitle>Recent webhook deliveries</CardTitle>
-        <CardDescription>The latest events GitHub sent to Splec. Redeliver failed ones from the repository's webhook settings in GitHub.</CardDescription>
+        <CardDescription>The latest events GitHub sent to Elqyra. Redeliver failed ones from the repository's webhook settings in GitHub.</CardDescription>
       </CardHeader>
       <CardContent>
         {events.isLoading ? (
@@ -404,12 +404,12 @@ function CapabilitiesCard() {
         <CardTitle className="flex items-center gap-2">
           What it does <BetaBadge />
         </CardTitle>
-        <CardDescription>Keep working in GitHub — Splec shows the activity where your team plans.</CardDescription>
+        <CardDescription>Keep working in GitHub — Elqyra shows the activity where your team plans.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5 text-sm">
         <ul className="space-y-2">
           {[
-            'Links each repository to a Splec project',
+            'Links each repository to an Elqyra project',
             'Commits that mention a task key (e.g. WEB-12) appear on that task',
             'Pull requests link by key in the title, description or branch name and show open / merged / closed',
             'GitHub Actions runs show as build status on the project',
@@ -424,7 +424,7 @@ function CapabilitiesCard() {
           <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Not included yet</h4>
           <ul className="space-y-2 text-muted-foreground">
             {[
-              'Splec never pushes code, merges or triggers deployments',
+              'Elqyra never pushes code, merges or triggers deployments',
               'History from before the webhook was added is not imported',
               'GitHub issues and review comments are not synced',
               'Sign-in with a GitHub App is planned; a token is used today',

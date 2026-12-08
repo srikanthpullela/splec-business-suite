@@ -111,12 +111,12 @@ describe('Quotes & documents (e2e)', () => {
       await tx.companyProfile.update({
         where: { tenantId: a.tenantId },
         data: {
-          legalName: 'Splec Developers Pvt Ltd',
+          legalName: 'Elqyra Pvt Ltd',
           gstin: '36ABCDE1234F1Z5',
           stateCode: '36',
           state: 'Telangana',
           city: 'Hyderabad',
-          email: 'sales@splec.test',
+          email: 'sales@elqyra.test',
           brandColor: '#0f766e',
         },
       });
@@ -306,7 +306,7 @@ describe('Quotes & documents (e2e)', () => {
     });
     expect(res.body.quotation.sentAt).toBeTruthy();
     expect(res.body.quotation.seller).toMatchObject({
-      name: 'Splec Developers Pvt Ltd',
+      name: 'Elqyra Pvt Ltd',
       gstin: '36ABCDE1234F1Z5',
     });
     expect(res.body.quotation.buyer).toMatchObject({ name: 'Hyd Client', gstin: '36AAAAA1111A1Z5' });
@@ -316,7 +316,7 @@ describe('Quotes & documents (e2e)', () => {
     const msg = sendSpy.mock.calls[0]![0];
     expect(msg).toMatchObject({
       to: 'asha@hyd.test',
-      replyTo: 'sales@splec.test',
+      replyTo: 'sales@elqyra.test',
       action: { url: res.body.shareUrl },
     });
     expect(msg.text).toContain('Hi Asha Rao');
@@ -373,7 +373,7 @@ describe('Quotes & documents (e2e)', () => {
     expect(view.body).toMatchObject({
       canRespond: true,
       superseded: false,
-      company: { brandColor: '#0f766e', email: 'sales@splec.test' },
+      company: { brandColor: '#0f766e', email: 'sales@elqyra.test' },
       quotation: {
         number: `QT/${fy}/0001`,
         title: 'Website revamp',
@@ -705,7 +705,7 @@ describe('Quotes & documents (e2e)', () => {
     expect(msg).toMatchObject({
       to: 'asha@hyd.test',
       subject: expect.stringContaining(`INV/${fy}/0001`),
-      replyTo: 'sales@splec.test',
+      replyTo: 'sales@elqyra.test',
     });
     expect(msg.text).toContain('Thank you for your business.');
     expect(msg.attachments![0]).toMatchObject({

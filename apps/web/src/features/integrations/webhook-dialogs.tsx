@@ -138,11 +138,11 @@ export function WebhookFormDialog({
         <form onSubmit={onSubmit} noValidate className="contents">
           <DialogHeader>
             <DialogTitle>{endpoint ? 'Edit webhook endpoint' : 'Add webhook endpoint'}</DialogTitle>
-            <DialogDescription>Splec sends a signed JSON POST to this URL whenever a selected event happens.</DialogDescription>
+            <DialogDescription>Elqyra sends a signed JSON POST to this URL whenever a selected event happens.</DialogDescription>
           </DialogHeader>
           <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
             <FormField label="Endpoint URL" required error={errors.url?.message} description="HTTPS is required in production. Private and internal addresses are blocked.">
-              <Input {...register('url')} placeholder="https://example.com/webhooks/splec" autoComplete="off" inputMode="url" />
+              <Input {...register('url')} placeholder="https://example.com/webhooks/elqyra" autoComplete="off" inputMode="url" />
             </FormField>
             <FormField label="Description" error={errors.description?.message}>
               <Textarea {...register('description')} rows={2} placeholder="e.g. Sync invoices to our ERP" />
@@ -166,12 +166,12 @@ export function WebhookFormDialog({
 }
 
 function verificationSnippet() {
-  return `// Express example — verify X-Splec-Signature before trusting the payload
+  return `// Express example — verify X-Elqyra-Signature before trusting the payload
 const crypto = require('node:crypto');
-const SECRET = process.env.SPLEC_WEBHOOK_SECRET; // whsec_…
+const SECRET = process.env.ELQYRA_WEBHOOK_SECRET; // whsec_…
 
-app.post('/webhooks/splec', express.raw({ type: 'application/json' }), (req, res) => {
-  const header = req.get('X-Splec-Signature') || '';
+app.post('/webhooks/elqyra', express.raw({ type: 'application/json' }), (req, res) => {
+  const header = req.get('X-Elqyra-Signature') || '';
   const { t, v1 } = Object.fromEntries(header.split(',').map((p) => p.split('=')));
   const expected = crypto.createHmac('sha256', SECRET).update(\`\${t}.\${req.body}\`).digest('hex');
   const valid = v1 && v1.length === expected.length &&
@@ -179,7 +179,7 @@ app.post('/webhooks/splec', express.raw({ type: 'application/json' }), (req, res
   if (!valid || Math.abs(Date.now() / 1000 - Number(t)) > 300) return res.sendStatus(400);
 
   const event = JSON.parse(req.body); // { id, type, tenantId, occurredAt, data }
-  // X-Splec-Delivery = event.id — use it to ignore duplicates.
+  // X-Elqyra-Delivery = event.id — use it to ignore duplicates.
   res.sendStatus(200);
 });`;
 }
@@ -236,7 +236,7 @@ export function SecretRevealDialog({ endpoint, onClose }: { endpoint: WebhookEnd
                 <code>{verificationSnippet()}</code>
               </pre>
               <p className="text-xs text-muted-foreground">
-                Header format: <code>X-Splec-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex HMAC-SHA256(secret, t + "." + raw body)&gt;</code>
+                Header format: <code>X-Elqyra-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex HMAC-SHA256(secret, t + "." + raw body)&gt;</code>
               </p>
             </div>
           </div>

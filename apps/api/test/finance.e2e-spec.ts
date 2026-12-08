@@ -48,7 +48,7 @@ describe('Finance (e2e)', () => {
       async (tx) => {
         await tx.companyProfile.update({
           where: { tenantId: a.tenantId },
-          data: { legalName: 'Splec Developers Pvt Ltd', gstin: '36ABCDE1234F1Z5', stateCode: '36', state: 'Telangana', city: 'Hyderabad', fiscalYearStartMonth: 4 },
+          data: { legalName: 'Elqyra Pvt Ltd', gstin: '36ABCDE1234F1Z5', stateCode: '36', state: 'Telangana', city: 'Hyderabad', fiscalYearStartMonth: 4 },
         });
         ids.clientTs = (await tx.client.create({ data: { tenantId: a.tenantId, name: 'Hyd Client', stateCode: '36', gstin: '36AAAAA1111A1Z5', paymentTermsDays: 30 } })).id;
         ids.clientKa = (await tx.client.create({ data: { tenantId: a.tenantId, name: 'Blr Client', stateCode: '29', paymentTermsDays: 15 } })).id;

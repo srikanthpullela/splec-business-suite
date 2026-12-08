@@ -67,7 +67,7 @@ export class JiraConnector implements Connector {
     });
   }
 
-  /** Jira API tokens can only be revoked by their owner at id.atlassian.com — Splec wipes its encrypted copy. Links are kept for history. */
+  /** Jira API tokens can only be revoked by their owner at id.atlassian.com — Elqyra wipes its encrypted copy. Links are kept for history. */
   async disconnect(connectionId: string): Promise<void> {
     const tenantId = await this.tenantOf(connectionId);
     if (!tenantId) return;

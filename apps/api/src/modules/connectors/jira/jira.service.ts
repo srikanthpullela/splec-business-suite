@@ -78,7 +78,7 @@ function projectName(p: JiraProject): string {
 }
 
 /**
- * Imports Jira Cloud projects and issues into Splec and keeps them linked. Every issue is tracked by an
+ * Imports Jira Cloud projects and issues into Elqyra and keeps them linked. Every issue is tracked by an
  * ExternalLink (jira · issue · issue id → task), so re-imports and syncs update tasks instead of duplicating them.
  */
 @Injectable()
@@ -245,7 +245,7 @@ export class JiraService {
     const projectUrl = `${site}/browse/${encodeURIComponent(jp.key)}`;
 
     const target = await this.db.tenant(async (tx) => {
-      // Two concurrent first imports of the same Jira project must not create two Splec projects.
+      // Two concurrent first imports of the same Jira project must not create two Elqyra projects.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`jira-project:${tenantId}:${site}:${jiraProjectId}`}))`;
       const current = (await this.liveProjectLinks(tx, tenantId, site)).find((l) => l.jiraProjectId === jiraProjectId)?.project ?? null;
       let project: { id: string; code: string; name: string; managerId: string | null };
@@ -387,7 +387,7 @@ export class JiraService {
         ctx.issueTask.set(m.id, await this.createTask(tx, ctx, m));
         ctx.counts.created++;
       } else if (existing.deletedAt) {
-        // Deleted in Splec on purpose — never resurrect it.
+        // Deleted in Elqyra on purpose — never resurrect it.
         ctx.counts.skipped++;
       } else {
         if (await this.updateTask(tx, ctx, existing, m)) ctx.counts.updated++;
@@ -470,7 +470,7 @@ export class JiraService {
       data.dueDate = m.dueDate ? toDate(m.dueDate) : null;
       changes.dueDate = { from: dateOnly(t.dueDate), to: m.dueDate };
     }
-    // Only move the task when the Jira category differs, so finer Splec states (e.g. CODE_REVIEW) survive.
+    // Only move the task when the Jira category differs, so finer Elqyra states (e.g. CODE_REVIEW) survive.
     const statusChanged = statusCategoryOf(t.status) !== m.statusCategory;
     if (statusChanged) {
       data.status = m.status;
@@ -498,7 +498,7 @@ export class JiraService {
     return true;
   }
 
-  /** Jira parent → Splec epic (parent is an Epic) or parent task (sub-tasks), within the same project only. */
+  /** Jira parent → Elqyra epic (parent is an Epic) or parent task (sub-tasks), within the same project only. */
   private relation(ctx: RunCtx, m: MappedJiraIssue, selfId: string | null): { parentId: string | null; epicId: string | null } {
     const parent = m.parent ? ctx.issueTask.get(m.parent.id) : undefined;
     if (!parent || parent.deletedAt || parent.id === selfId || m.type === 'EPIC') return { parentId: null, epicId: null };
@@ -526,7 +526,7 @@ export class JiraService {
     return current;
   }
 
-  /** Jira assignee → active Splec member with the same email (only when Jira exposes the email). */
+  /** Jira assignee → active Elqyra member with the same email (only when Jira exposes the email). */
   private async assigneeFor(tx: Tx, ctx: RunCtx, email: string | null): Promise<string | null> {
     if (!email) return null;
     if (ctx.assignees.has(email)) return ctx.assignees.get(email) ?? null;
@@ -538,7 +538,7 @@ export class JiraService {
     return member?.id ?? null;
   }
 
-  /** Splec project code from the Jira key when free (`WEB`), otherwise de-duplicated (`WEB2`); undefined → derived from the name. */
+  /** Elqyra project code from the Jira key when free (`WEB`), otherwise de-duplicated (`WEB2`); undefined → derived from the name. */
   private async codeFor(tx: Tx, tenantId: string, jiraKey: string): Promise<string | undefined> {
     const base = jiraKey.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
     if (!PROJECT_CODE_REGEX.test(base)) return undefined;
@@ -546,7 +546,7 @@ export class JiraService {
     return dedupeProjectCode(base, taken.map((t) => t.code));
   }
 
-  /** Jira project links for `site` whose Splec project still exists. */
+  /** Jira project links for `site` whose Elqyra project still exists. */
   private async liveProjectLinks(tx: Tx, tenantId: string, site: string | null) {
     const links = await tx.externalLink.findMany({
       where: { tenantId, provider: PROVIDER, externalType: 'project', entityType: 'project' },

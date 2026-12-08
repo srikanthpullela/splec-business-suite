@@ -144,7 +144,7 @@ export default function WebhooksPage() {
     <div className="space-y-6">
       <PageHeader
         title="Webhooks"
-        description="Send signed, real-time Splec events to your own systems. Deliveries are retried and logged."
+        description="Send signed, real-time Elqyra events to your own systems. Deliveries are retried and logged."
         actions={
           <Button onClick={openCreate}>
             <Plus /> Add endpoint

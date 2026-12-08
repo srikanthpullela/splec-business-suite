@@ -46,7 +46,7 @@ export class GithubClient {
         Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
         Authorization: `Bearer ${token}`,
-        'User-Agent': 'Splec-Business-Suite',
+        'User-Agent': 'Elqyra-Business-Suite',
       },
     });
   }

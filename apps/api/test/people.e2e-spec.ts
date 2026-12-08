@@ -46,11 +46,11 @@ describe('People & company administration (e2e)', () => {
     it('updates the profile and derives the GST state from the GSTIN', async () => {
       const res = await a
         .as('patch', '/api/v1/company/profile')
-        .send({ displayName: 'Splec Developers', legalName: 'Splec Developers Pvt Ltd', gstin: '29abcde1234f1z5', pan: 'ABCDE1234F', invoicePrefix: 'SPL', brandColor: '#112233' })
+        .send({ displayName: 'Elqyra', legalName: 'Elqyra Pvt Ltd', gstin: '29abcde1234f1z5', pan: 'ABCDE1234F', invoicePrefix: 'ELQ', brandColor: '#112233' })
         .expect(200);
-      expect(res.body).toMatchObject({ displayName: 'Splec Developers', gstin: '29ABCDE1234F1Z5', stateCode: '29', state: 'Karnataka', invoicePrefix: 'SPL' });
+      expect(res.body).toMatchObject({ displayName: 'Elqyra', gstin: '29ABCDE1234F1Z5', stateCode: '29', state: 'Karnataka', invoicePrefix: 'ELQ' });
       const me = await a.as('get', '/api/v1/auth/me').expect(200);
-      expect(me.body.tenant.name).toBe('Splec Developers');
+      expect(me.body.tenant.name).toBe('Elqyra');
       const got = await a.as('get', '/api/v1/company/profile').expect(200);
       expect(got.body.brandColor).toBe('#112233');
     });
@@ -108,7 +108,7 @@ describe('People & company administration (e2e)', () => {
 
       const token = tokenOf(res.body.inviteUrl);
       const lookup = await request(server()).get(`/api/v1/invitations/token/${token}`).expect(200);
-      expect(lookup.body).toMatchObject({ email, tenantName: 'Splec Developers', roleName: 'Project Manager', userExists: false });
+      expect(lookup.body).toMatchObject({ email, tenantName: 'Elqyra', roleName: 'Project Manager', userExists: false });
       await request(server()).get(`/api/v1/invitations/token/${'x'.repeat(43)}`).expect(404);
 
       await request(server()).post(`/api/v1/invitations/token/${token}/accept`).send({ password: NEW_PASSWORD }).expect(400);

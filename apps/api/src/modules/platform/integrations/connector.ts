@@ -20,7 +20,7 @@ export interface Connector {
   disconnect(connectionId: string): Promise<void>;
   /** Pulls changes from the provider. */
   sync?(connectionId: string): Promise<void>;
-  /** Handles an inbound (provider → Splec) webhook after signature verification. */
+  /** Handles an inbound (provider → Elqyra) webhook after signature verification. */
   handleWebhook?(connectionId: string, headers: Record<string, string>, rawBody: string): Promise<void>;
   healthCheck?(connectionId: string): Promise<ConnectorHealth>;
 }

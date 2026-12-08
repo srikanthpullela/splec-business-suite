@@ -106,7 +106,7 @@ export function PortalShell() {
               </a>
             )}
           </div>
-          <span>Secure client portal · Powered by Splec Business Suite</span>
+          <span>Secure client portal · Powered by Elqyra</span>
         </div>
       </footer>
 

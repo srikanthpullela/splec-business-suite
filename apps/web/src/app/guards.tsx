@@ -3,14 +3,14 @@ import { Navigate, useLocation, useSearchParams } from 'react-router';
 import type { PermissionKey } from '@splec/shared';
 import { useAuth } from '@/lib/auth';
 import { safeRedirect } from '@/lib/utils';
-import { SplecMark } from '@/components/brand';
+import { ElqyraMark } from '@/components/brand';
 import { ForbiddenState } from '@/features/misc/ForbiddenPage';
 
 export function FullScreenLoader() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4" role="status" aria-live="polite">
-      <SplecMark className="size-10 animate-pulse" />
-      <span className="sr-only">Loading Splec Business Suite</span>
+      <ElqyraMark className="size-10 animate-pulse" decorative />
+      <span className="sr-only">Loading Elqyra</span>
     </div>
   );
 }
@@ -49,7 +49,7 @@ export function RequirePermission({ perms, children }: { perms?: PermissionKey[]
 export function RequirePlatformAdmin({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   if (!session?.user.isPlatformAdmin) {
-    return <ForbiddenState description="This area is only available to Splec platform administrators." />;
+    return <ForbiddenState description="This area is only available to Elqyra platform administrators." />;
   }
   return <>{children}</>;
 }

@@ -1,61 +1,67 @@
 # 06 — UX & Design System
 
-## 1. Brand identity — "Splec"
+## 1. Brand identity — "Elqyra"
 
-Splec should feel **calm, precise and trustworthy** — a tool people keep open all day to run a
-business, including its money. It deliberately does not imitate Linear (violet, dark-first),
-Jira (blue, dense chrome) or Notion (monochrome document feel).
+Elqyra should feel **calm, precise and trustworthy** — a tool people keep open all day to run a
+business, including its money. The look comes from [elqyra.com](https://elqyra.com): deep "night"
+teal surfaces, a bright "lumen" teal accent and mint highlights.
 
 | Element | Decision |
 |---|---|
 | Personality | Calm operator: clear hierarchy, generous whitespace, numbers first, no gimmicks |
-| Signature colour | **Splec Teal** (deep teal-green) — growth + stability; distinctive among blue/violet SaaS tools |
-| Accent | **Saffron** (warm amber) for highlights, "Soon" badges and onboarding moments — a nod to the Indian origin without being decorative |
-| Logo | Wordmark "splec" in Inter Variable 650, lower-case, with a monogram mark: a rounded square split diagonally into two interlocking "S" halves (connection of modules). Monogram is used as favicon/PWA icon. |
-| Voice | Plain, direct, honest. "Coming soon" instead of fake buttons; amounts always labelled ("Invoiced", "Collected", "Spent"). |
+| Signature colours | **Night** `#0A2A33` (sidebar, auth brand panel, browser theme colour), **petrol** `#0F3B45` (logo wordmark, default document colour), **lumen** `#2FA897` and **mint** `#6EE0C8` (accents, dark-mode primary) |
+| Accent | **Amber** `#F2B544` and **coral** `#F07A6A` for charts and highlights |
+| Logo | The elqyra.com artwork: a rounded night-to-teal tile with three slanted bars and a glowing dot, plus the lower-case "elqyra" wordmark. `ElqyraMark` / `ElqyraLogo` in `apps/web/src/components/brand.tsx`; the wordmark is petrol on light surfaces and white inside any `.dark` scope, where the tile also gets a faint white edge. Favicon (SVG), Apple touch icon and 512-px icon live in `apps/web/public`. |
+| Voice | Plain, direct, honest. "Coming soon" instead of fake buttons; amounts always labelled ("Invoiced", "Collected", "Spent"). Product name "Elqyra" in sentences; "Elqyra Business Suite" only where the full name is needed (page `<title>`, API docs). |
 | Imagery | No stock photos. Simple line illustrations (lucide stroke style, 1.5 px) for empty states. Third-party brands shown as neutral monograms (no bundled logos). |
 
 ## 2. Design tokens
 
-Tokens are CSS custom properties consumed by Tailwind CSS 4 (`@theme`), switched by
-`.dark` on `<html>` (system preference by default, user override stored locally).
+Tokens are CSS custom properties in `apps/web/src/index.css`, consumed by Tailwind CSS 4
+(`@theme`), switched by `.dark` on `<html>` (system preference by default, user override stored
+locally). Components only use the semantic names, so they never change with the palette.
 
 ### 2.1 Colour — semantic tokens
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--background` | `#f8faf9` | `#0b1211` | App background |
-| `--surface` | `#ffffff` | `#111a19` | Cards, panels, sidebar |
-| `--surface-muted` | `#f1f5f4` | `#16211f` | Table headers, hover rows |
-| `--border` | `#e2e8e6` | `#243230` | Dividers, inputs |
-| `--foreground` | `#0f1716` | `#e6efed` | Primary text |
-| `--muted-foreground` | `#5b6b68` | `#93a6a2` | Secondary text |
-| `--primary` | `#0f766e` (teal 700) | `#2dd4bf` (teal 400) | Primary actions, active nav, links |
-| `--primary-foreground` | `#ffffff` | `#042f2c` | Text on primary |
-| `--accent` | `#f59e0b` (saffron) | `#fbbf24` | Badges, highlights |
-| `--ring` | `#14b8a6` | `#5eead4` | Focus ring |
-| `--success` | `#15803d` | `#4ade80` | Paid, done, won |
-| `--warning` | `#b45309` | `#fbbf24` | Due soon, at risk |
-| `--danger` | `#b91c1c` | `#f87171` | Overdue, destructive, lost |
-| `--info` | `#1d4ed8` | `#60a5fa` | Informational |
+| `--background` | `#ffffff` | `#071e24` | App background |
+| `--card` / `--popover` | `#ffffff` | `#0a2a33` / `#0d3540` | Cards, menus, dialogs |
+| `--muted` | `#f2f6f5` (mist) | `#0d3540` | Table headers, hover rows |
+| `--border` | `#d9e3e2` (line) | `#1b3d46` | Dividers, inputs |
+| `--foreground` | `#132a30` (ink) | `#e2eceb` | Primary text |
+| `--muted-foreground` | `#56696e` (slate) | `#8faeb0` | Secondary text |
+| `--primary` | `#1a7468` (teal) | `#3cc4ae` (lumen–mint) | Primary actions, links |
+| `--primary-foreground` | `#ffffff` | `#052026` | Text on primary |
+| `--primary-soft` | `#e3f3ef` | `#0e3d40` | Selected rows, default badges, icon tiles |
+| `--ring` | `#259484` | `#3cc4ae` | Focus ring |
+| `--success` | `#25702a` | `#6bc46f` | Paid, done, won |
+| `--warning` | `#8a5a00` | `#f2b544` (amber) | Due soon, at risk |
+| `--destructive` | `#b3261e` | `#ff8a80` | Overdue, destructive, lost |
+| `--info` | `#1d4ed8` | `#74aeff` | Informational |
+| `--sidebar` | `#0a2a33` (night) | `#0a2a33` | Sidebar in both themes; it renders inside a `.dark` scope so its contents use the dark values (mint active item) |
 
-All text/background pairs meet **WCAG 2.2 AA** (≥ 4.5:1 for body text, ≥ 3:1 for large text and
-UI component boundaries). Status never relies on colour alone — always text and/or icon.
+All text/background pairs meet **WCAG 2.2 AA** (≥ 4.5:1 for body text, also on hover and on the
+tinted badge backgrounds; ≥ 3:1 for the focus ring). The light primary is a little deeper than the
+website's link colour `#1C7A6D` so white text still passes on hover, and links stay distinct from
+ink body text. The light warning is a deep amber because it is used as text; the brand amber is used
+in dark mode and in charts. Status never relies on colour alone — always text and/or icon.
 
 ### 2.2 Chart palette (Recharts)
 
-`#0f766e`, `#f59e0b`, `#6366f1`, `#0ea5e9`, `#e11d48`, `#84cc16`, `#a855f7`, `#64748b` — ordered for
-distinguishability; dark-mode variants are 1–2 steps lighter. Pipeline stage colours come from
-`DEFAULT_PIPELINE_STAGES`.
+`--chart-1`…`--chart-5`: lumen `#2fa897`, petrol `#155260` (mint `#6ee0c8` in dark), amber
+(`#e0a22e` light, `#f2b544` dark), coral `#f07a6a`, blue (`#3b82f6` light, `#60a5fa` dark). On white,
+lumen, amber and coral are below 3:1, as on the website, so charts always carry labels, legends or
+tooltips. Pipeline stage colours come from `DEFAULT_PIPELINE_STAGES`.
 
 ### 2.3 Typography
 
 | Token | Value |
 |---|---|
-| Font | **Inter Variable** (self-hosted `woff2`, `font-display: swap`), `font-feature-settings: "cv11", "ss01"`; numbers use `tabular-nums` in tables and KPIs |
+| Fonts | **Public Sans** (body and UI, `font-sans`) and **Familjen Grotesk** (`font-display`: h1–h3, page, card and dialog titles, KPI numbers), the elqyra.com pair. Self-hosted variable `woff2` from `@fontsource-variable` (`font-display: swap`, so the CSP keeps `font-src 'self'`); numbers use `tabular-nums` in tables and KPIs |
 | Mono | `JetBrains Mono`, fallback `ui-monospace` (task keys, IDs, code) |
 | Scale | 12 / 13 / 14 (base) / 16 / 18 / 20 / 24 / 30 px |
-| Weights | 400 body, 500 labels, 600 headings, 650 wordmark |
+| Weights | 400 body, 500 labels, 600 headings |
 | Line height | 1.5 body, 1.25 headings |
 
 ### 2.4 Spacing, radius, elevation
@@ -88,7 +94,7 @@ behaviour (focus management, ARIA, keyboard) comes from Radix; styling from toke
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ [≡] splec  [Company ▾]   Breadcrumbs › …       [⌘K Search] [🔔 3] [Avatar▾]│  Topbar 56px
+│ [≡] elqyra [Company ▾]   Breadcrumbs › …       [⌘K Search] [🔔 3] [Avatar▾]│  Topbar 56px
 ├─────────────┬────────────────────────────────────────────────────────────┤
 │ Sidebar     │  Page header: title · description · primary action        │
 │ 248px /     │  ───────────────────────────────────────────────────────── │
@@ -149,7 +155,7 @@ group (`/platform`, `/platform/tenants`, `/platform/plans`). Portal-only client 
 this sidebar — they are routed to the separate client portal (§4.5).
 
 Collapsed sidebar = 64-px icon rail with tooltips; state persisted per device. Active item uses
-`--primary` text + 3-px left indicator + `aria-current="page"`.
+mint text on a lumen-tinted background + 3-px left indicator + `aria-current="page"`.
 
 ### 4.2 Global search (⌘K / Ctrl K)
 
@@ -252,7 +258,8 @@ throttled server-side.
 
 ## 7. PWA (MVP)
 
-- `manifest.webmanifest` (name, short_name "Splec", teal theme colour, maskable icons 192/512).
+- `manifest.webmanifest` (name and short_name "Elqyra", night theme colour `#0A2A33`, 512-px PNG,
+  180-px Apple touch icon and SVG favicon).
 - Service worker caches the app shell and static assets (stale-while-revalidate); **API responses
   are not cached** (tenant data must never be served stale across users/tenants on shared devices).
 - Installable on Android/desktop Chrome/Edge and iOS (Add to Home Screen).

@@ -135,7 +135,7 @@ export class PublicPayController {
   }
 }
 
-/** Razorpay → Splec webhooks. Signature-verified; invalid signatures are rate limited separately. */
+/** Razorpay → Elqyra webhooks. Signature-verified; invalid signatures are rate limited separately. */
 @ApiTags('Payment gateways')
 @Public()
 @SkipThrottle()

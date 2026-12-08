@@ -9,6 +9,7 @@ import { PrismaService } from '../src/core/db/prisma.service';
 import { EventBus } from '../src/core/events/event-bus';
 import { OutboxDispatcher } from '../src/core/events/outbox-dispatcher.service';
 import { ensureComplimentaryPlans } from '../src/seed/complimentary-plans';
+import { findSeedAdmin } from '../src/seed/seed-admin';
 import { createTestApp, registerCompany, type TestCompany } from './helpers';
 
 interface Received {
@@ -163,12 +164,12 @@ describe('Platform: integrations, webhooks, subscription, super admin (e2e)', ()
     it('delivers signed events once, idempotently', async () => {
       const before = receiver.received.length;
       const event = await emit(a.tenantId, 'client.created', { clientId: 'c-1', name: 'Acme' });
-      const hit = await until(async () => receiver.received.slice(before).find((r) => r.headers['x-splec-delivery'] === event.id));
+      const hit = await until(async () => receiver.received.slice(before).find((r) => r.headers['x-elqyra-delivery'] === event.id));
 
       expect(hit.headers['content-type']).toBe('application/json');
-      expect(hit.headers['user-agent']).toBe('Splec-Webhooks/1.0');
-      expect(hit.headers['x-splec-event']).toBe('client.created');
-      const sig = String(hit.headers['x-splec-signature']);
+      expect(hit.headers['user-agent']).toBe('Elqyra-Webhooks/1.0');
+      expect(hit.headers['x-elqyra-event']).toBe('client.created');
+      const sig = String(hit.headers['x-elqyra-signature']);
       const [, t, v1] = sig.match(/^t=(\d+),v1=([0-9a-f]{64})$/)!;
       expect(createHmac('sha256', secret).update(`${t}.${hit.body}`).digest('hex')).toBe(v1);
       expect(Math.abs(Date.now() / 1000 - Number(t))).toBeLessThan(60);
@@ -182,12 +183,12 @@ describe('Platform: integrations, webhooks, subscription, super admin (e2e)', ()
       // Re-dispatching the same event (at-least-once delivery) must not send it again.
       await outbox().drain();
       await app.get(EventBus).dispatch({ id: event.id, type: 'client.created', tenantId: a.tenantId, occurredAt: event.createdAt.toISOString(), data: {} });
-      expect(receiver.received.filter((r) => r.headers['x-splec-delivery'] === event.id)).toHaveLength(1);
+      expect(receiver.received.filter((r) => r.headers['x-elqyra-delivery'] === event.id)).toHaveLength(1);
 
       // Events the endpoint did not subscribe to are not delivered.
       const other = await emit(a.tenantId, 'task.created', { taskId: 't-1' });
       await until(() => db().system('test', (tx) => tx.outboxEvent.findFirst({ where: { id: other.id, status: 'PROCESSED' } })));
-      expect(receiver.received.some((r) => r.headers['x-splec-delivery'] === other.id)).toBe(false);
+      expect(receiver.received.some((r) => r.headers['x-elqyra-delivery'] === other.id)).toBe(false);
     });
 
     it('records failed attempts and lets the outbox retry until success', async () => {
@@ -216,7 +217,7 @@ describe('Platform: integrations, webhooks, subscription, super admin (e2e)', ()
       expect(res.body).toMatchObject({ status: 'SUCCEEDED', responseCode: 200, error: null });
       expect(typeof res.body.durationMs).toBe('number');
       const ping = receiver.received.at(-1)!;
-      expect(ping.headers['x-splec-event']).toBe('webhook.ping');
+      expect(ping.headers['x-elqyra-event']).toBe('webhook.ping');
 
       receiver.state.status = 500;
       const failed = await a.as('post', `/api/v1/webhooks/${endpointId}/test`).expect(200);
@@ -237,7 +238,7 @@ describe('Platform: integrations, webhooks, subscription, super admin (e2e)', ()
       expect(res.body.secret).not.toBe(secret);
       await a.as('post', `/api/v1/webhooks/${endpointId}/test`).expect(200);
       const ping = receiver.received.at(-1)!;
-      const [, t, v1] = String(ping.headers['x-splec-signature']).match(/^t=(\d+),v1=(\w+)$/)!;
+      const [, t, v1] = String(ping.headers['x-elqyra-signature']).match(/^t=(\d+),v1=(\w+)$/)!;
       expect(createHmac('sha256', res.body.secret).update(`${t}.${ping.body}`).digest('hex')).toBe(v1);
     });
 
@@ -424,6 +425,20 @@ describe('Platform: integrations, webhooks, subscription, super admin (e2e)', ()
       expect(again).not.toContain(`Operator ${suffix}`);
       expect(again).not.toContain(`Demo ${suffix}`);
       expect(await subscription(operatorCo.tenantId)).toMatchObject({ plan: { key: 'starter' }, status: 'ACTIVE', trialEndsAt: null });
+    });
+  });
+
+  describe('seed platform admin lookup', () => {
+    it('finds the admin by SEED_ADMIN_EMAIL, else reuses the oldest platform admin instead of creating another', async () => {
+      const prisma = app.get(PrismaService);
+      const co = await registerCompany(app);
+      const promoted = await prisma.user.update({ where: { email: co.email }, data: { platformRole: 'SUPER_ADMIN' } });
+      const oldest = await prisma.user.findFirstOrThrow({ where: { platformRole: 'SUPER_ADMIN' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+
+      expect(await findSeedAdmin(prisma, co.email)).toEqual({ admin: expect.objectContaining({ id: promoted.id }), fallback: false });
+      // The admin's email changed in the database, or SEED_ADMIN_EMAIL changed: no second admin.
+      const renamed = await findSeedAdmin(prisma, `admin+${randomUUID().slice(0, 8)}@example.com`);
+      expect(renamed).toEqual({ admin: expect.objectContaining({ id: oldest.id, platformRole: 'SUPER_ADMIN' }), fallback: true });
     });
   });
 });

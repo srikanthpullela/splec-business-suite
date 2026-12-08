@@ -320,7 +320,7 @@ export class AuthService {
     const token = await this.createAuthToken(userId, 'EMAIL_VERIFICATION', 24 * 60);
     await this.mail.send({
       to: email,
-      subject: 'Verify your email for Splec Business Suite',
+      subject: 'Verify your email for Elqyra',
       text: `Hi ${firstName},\n\nPlease confirm your email address to secure your account.`,
       action: { label: 'Verify email', url: `${this.env.APP_URL}/verify-email?token=${token}` },
     });
@@ -343,7 +343,7 @@ export class AuthService {
     const token = await this.createAuthToken(user.id, 'PASSWORD_RESET', 60);
     await this.mail.send({
       to: user.email,
-      subject: 'Reset your Splec Business Suite password',
+      subject: 'Reset your Elqyra password',
       text: `Hi ${user.firstName},\n\nWe received a request to reset your password. This link expires in 1 hour. If you didn't request it, you can ignore this email.`,
       action: { label: 'Reset password', url: `${this.env.APP_URL}/reset-password?token=${token}` },
     });
@@ -391,7 +391,7 @@ export class AuthService {
     if (user.mfaEnabled) throw new BadRequestException({ message: 'Two-factor authentication is already enabled', code: 'MFA_ALREADY_ENABLED' });
     const secret = authenticator.generateSecret();
     await this.db.prisma.user.update({ where: { id: user.id }, data: { mfaSecretEnc: this.crypto.encrypt(secret) } });
-    const otpauthUrl = authenticator.keyuri(user.email, 'Splec Business Suite', secret);
+    const otpauthUrl = authenticator.keyuri(user.email, 'Elqyra', secret);
     return { secret, otpauthUrl, qrCodeDataUrl: await QRCode.toDataURL(otpauthUrl, { margin: 1, width: 220 }) };
   }
 

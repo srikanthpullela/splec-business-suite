@@ -52,9 +52,9 @@ function model(
   return {
     documentTitle: 'TAX INVOICE',
     number: 'INV/2026-27/0001',
-    brand: { name: 'Splec Developers', color: '#0f766e' },
+    brand: { name: 'Elqyra', color: '#0f766e' },
     meta: [{ label: 'Invoice no.', value: 'INV/2026-27/0001' }],
-    seller: party('Splec Developers Pvt Ltd', '36'),
+    seller: party('Elqyra Pvt Ltd', '36'),
     buyer: party('Acme Retail', '29'),
     sellerLabel: 'From',
     buyerLabel: 'Bill to',
@@ -153,7 +153,7 @@ describe('PDF builder', () => {
         respondedByName: 'Asha Rao',
         rejectionReason: null,
       },
-      { displayName: 'Splec', brandColor: null },
+      { displayName: 'Elqyra', brandColor: null },
     );
     expect(m.documentTitle).toBe('QUOTATION');
     expect(m.meta).toContainEqual({ label: 'Version', value: 'v2' });
@@ -182,7 +182,7 @@ describe('PDF formatting', () => {
     expect(formatQuantity('1000000')).toBe('10,00,000');
     expect(formatDocDate('2026-03-04')).toBe('4 Mar 2026');
     expect(formatDocDate(new Date('2026-12-31T00:00:00Z'))).toBe('31 Dec 2026');
-    expect(monogram('Splec Developers Pvt Ltd')).toBe('SL');
+    expect(monogram('Elqyra Pvt Ltd')).toBe('EL');
     expect(monogram('acme')).toBe('A');
   });
 });

@@ -31,7 +31,7 @@ export function ProjectRepositoriesCard({ projectId }: { projectId: string }) {
             <CardTitle className="flex items-center gap-2">
               Repositories &amp; builds <BetaBadge />
             </CardTitle>
-            <CardDescription>From GitHub. Build status is read-only — Splec never triggers deployments.</CardDescription>
+            <CardDescription>From GitHub. Build status is read-only — Elqyra never triggers deployments.</CardDescription>
           </div>
           {canLink && (
             <Button size="sm" variant="outline" onClick={() => setLinkOpen(true)}>

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Run Splec Business Suite on this computer and share it with a temporary public HTTPS link.
+ * Run Elqyra on this computer and share it with a temporary public HTTPS link.
  *
  *   npm run demo                    local (http://localhost:4000) + public link (Cloudflare quick tunnel)
  *   npm run demo -- --local         local only
@@ -313,7 +313,7 @@ function keepAwake() {
   return true;
 }
 
-function announce(title = 'Splec Business Suite is running') {
+function announce(title = 'Elqyra is running') {
   const lines = [
     c.bold(title),
     '',
@@ -352,7 +352,7 @@ async function main() {
   const [major, minor] = process.versions.node.split('.').map(Number);
   if (major < 20 || (major === 20 && minor < 19)) throw new Error(`Node.js 20.19+ is required (you have ${process.version}). Run "nvm use 22".`);
   if (await portOpen(PORT)) {
-    throw new Error(`Port ${PORT} is already in use — is another Splec server running? Stop it, or use DEMO_PORT=4100 npm run demo`);
+    throw new Error(`Port ${PORT} is already in use — is another Elqyra server running? Stop it, or use DEMO_PORT=4100 npm run demo`);
   }
 
   const env = ensureEnvFile();

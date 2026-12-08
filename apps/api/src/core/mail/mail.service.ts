@@ -5,7 +5,7 @@ import { loadEnv } from '../config/env';
 export interface MailMessage {
   to: string;
   subject: string;
-  /** Short plain-text body. An HTML version is rendered from it with the Splec layout. */
+  /** Short plain-text body. An HTML version is rendered from it with the Elqyra layout. */
   text: string;
   action?: { label: string; url: string };
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
@@ -72,7 +72,7 @@ function renderHtml(msg: MailMessage) {
     .map((p) => `<p style="margin:0 0 16px;line-height:1.6">${p.replace(/\n/g, '<br>')}</p>`)
     .join('');
   const button = msg.action
-    ? `<p style="margin:24px 0"><a href="${esc(msg.action.url)}" style="background:#5b3fd9;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">${esc(msg.action.label)}</a></p><p style="color:#6b7280;font-size:12px">Or paste this link into your browser:<br>${esc(msg.action.url)}</p>`
+    ? `<p style="margin:24px 0"><a href="${esc(msg.action.url)}" style="display:inline-block;background:#0f3b45;color:#ffffff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">${esc(msg.action.label)}</a></p><p style="color:#56696e;font-size:12px">Or paste this link into your browser:<br>${esc(msg.action.url)}</p>`
     : '';
-  return `<!doctype html><html><body style="margin:0;background:#f5f5f7;font-family:Inter,Segoe UI,Arial,sans-serif;color:#111827"><div style="max-width:560px;margin:32px auto;background:#fff;border-radius:12px;padding:32px;border:1px solid #e5e7eb"><div style="font-weight:700;font-size:18px;margin-bottom:24px;color:#5b3fd9">Splec Business Suite</div>${paragraphs}${button}</div></body></html>`;
+  return `<!doctype html><html><body style="margin:0;background:#f2f6f5;font-family:'Public Sans',Segoe UI,Arial,sans-serif;color:#132a30"><div style="max-width:560px;margin:32px auto;background:#ffffff;border-radius:16px;padding:32px;border:1px solid #d9e3e2"><img src="https://elqyra.com/assets/elqyra-logo.png" width="124" height="36" alt="Elqyra" style="display:block;border:0;margin-bottom:24px;font-weight:700;font-size:18px;color:#0f3b45">${paragraphs}${button}</div></body></html>`;
 }

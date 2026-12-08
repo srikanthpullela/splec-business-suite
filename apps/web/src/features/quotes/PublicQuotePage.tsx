@@ -24,7 +24,7 @@ import { formatCurrency, formatDate, initials } from '@/lib/utils';
 import { QuotationDocument } from './components/QuotationDocument';
 
 const BASE = '/api/v1/public/quotes';
-const DEFAULT_BRAND = '#5b3fd9';
+const DEFAULT_BRAND = '#0f3b45';
 
 type ErrorBody = { message?: unknown; code?: string; details?: unknown; requestId?: string };
 

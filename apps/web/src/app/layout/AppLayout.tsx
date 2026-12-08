@@ -47,7 +47,7 @@ export function AppLayout() {
 
   useEffect(() => {
     const match = matchNav(location.pathname);
-    document.title = match ? `${match.item.label} · Splec` : 'Splec Business Suite';
+    document.title = match ? `${match.item.label} · Elqyra` : 'Elqyra Business Suite';
   }, [location.pathname]);
 
   const toggleCollapsed = useCallback(() => setCollapsed(!collapsed), [collapsed, setCollapsed]);

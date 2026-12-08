@@ -5,7 +5,7 @@
 
 ## Context
 
-Splec is a commercial multi-tenant SaaS. A cross-tenant data leak would be catastrophic. We expect
+Elqyra is a commercial multi-tenant SaaS. A cross-tenant data leak would be catastrophic. We expect
 many small tenants (free/starter plans) and a few larger ones. Hosting must work on free managed
 Postgres (Neon / Supabase / Render) with connection poolers. Users can belong to several companies.
 

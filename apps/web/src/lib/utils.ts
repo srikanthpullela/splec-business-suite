@@ -68,7 +68,7 @@ export function formatRelative(value: string | number | Date | null | undefined)
   return formatDistanceToNowStrict(d, { addSuffix: true });
 }
 
-/** "Asha Rao" → "AR", "splec" → "S", "" → "?". */
+/** "Asha Rao" → "AR", "elqyra" → "E", "" → "?". */
 export function initials(name: string | null | undefined): string {
   const parts = (name ?? '')
     .replace(/\([^)]*\)/g, ' ')

@@ -18,7 +18,7 @@ export interface RazorpayOrderEntity {
   created_at?: number;
 }
 
-/** Subset of the Razorpay payment entity Splec relies on. Card/UPI credentials are never part of it. */
+/** Subset of the Razorpay payment entity Elqyra relies on. Card/UPI credentials are never part of it. */
 export interface RazorpayPaymentEntity {
   id: string;
   entity?: 'payment';

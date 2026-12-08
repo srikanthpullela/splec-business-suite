@@ -1,6 +1,6 @@
 import type { TaskPriority, TaskStatus, TaskType } from '@splec/shared';
 
-// Pure mapping from Jira Cloud (REST v3) issues to Splec tasks.
+// Pure mapping from Jira Cloud (REST v3) issues to Elqyra tasks.
 
 export interface JiraIssue {
   id: string;
@@ -23,7 +23,7 @@ export interface JiraIssue {
 
 export type StatusCategory = 'new' | 'indeterminate' | 'done';
 
-/** Jira status category → Splec status: new → TODO, indeterminate → IN_PROGRESS, done → DONE. */
+/** Jira status category → Elqyra status: new → TODO, indeterminate → IN_PROGRESS, done → DONE. */
 export function mapJiraStatusCategory(categoryKey: string | null | undefined): TaskStatus {
   switch ((categoryKey ?? '').toLowerCase()) {
     case 'done':
@@ -35,7 +35,7 @@ export function mapJiraStatusCategory(categoryKey: string | null | undefined): T
   }
 }
 
-/** The Jira-equivalent category of a Splec status (finer Splec states such as CODE_REVIEW count as "in progress"). */
+/** The Jira-equivalent category of an Elqyra status (finer Elqyra states such as CODE_REVIEW count as "in progress"). */
 export function statusCategoryOf(status: TaskStatus): StatusCategory {
   if (status === 'DONE') return 'done';
   if (status === 'TODO' || status === 'BACKLOG') return 'new';

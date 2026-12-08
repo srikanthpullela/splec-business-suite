@@ -3,114 +3,110 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ---------------------------------------------------------------------------
- * Splec design tokens. Components only reference the semantic Tailwind colours
- * (bg-background, text-muted-foreground, border-border, bg-primary …) which map
- * onto these variables, so light/dark switching is a single class on <html>.
+ * Elqyra design tokens (palette and fonts from elqyra.com). Components only
+ * reference the semantic Tailwind colours (bg-background, text-muted-foreground,
+ * border-border, bg-primary …) which map onto these variables, so light/dark
+ * switching is a single class on <html>. Text pairs meet WCAG AA in both themes.
+ * The sidebar is "night" in both themes; it renders inside a `.dark` scope so
+ * everything in it (badges, focus rings, the logo) picks up the dark values.
  * ------------------------------------------------------------------------- */
 :root {
   --radius: 0.625rem;
 
-  --background: hsl(0 0% 100%);
-  --foreground: hsl(240 15% 10%);
-  --card: hsl(0 0% 100%);
-  --card-foreground: hsl(240 15% 10%);
-  --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(240 15% 10%);
-  --muted: hsl(240 12% 96.5%);
-  --muted-foreground: hsl(240 6% 42%);
-  --subtle: hsl(240 14% 98.4%);
-  --border: hsl(240 10% 90.5%);
-  --input: hsl(240 9% 86%);
-  --ring: hsl(250 70% 56%);
+  --background: #ffffff;
+  --foreground: #132a30;
+  --card: #ffffff;
+  --card-foreground: #132a30;
+  --popover: #ffffff;
+  --popover-foreground: #132a30;
+  --muted: #f2f6f5;
+  --muted-foreground: #56696e;
+  --subtle: #f7faf9;
+  --border: #d9e3e2;
+  --input: #b9c8c8;
+  --ring: #259484;
 
-  --primary: hsl(250 70% 56%);
-  --primary-foreground: hsl(0 0% 100%);
-  --primary-soft: hsl(250 80% 96.5%);
-  --primary-soft-foreground: hsl(250 60% 42%);
-  --secondary: hsl(240 12% 95%);
-  --secondary-foreground: hsl(240 15% 14%);
-  --accent: hsl(250 40% 96%);
-  --accent-foreground: hsl(240 15% 12%);
+  --primary: #1a7468;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e3f3ef;
+  --primary-soft-foreground: #155c52;
+  --secondary: #ebf2f1;
+  --secondary-foreground: #132a30;
+  --accent: #e8f4f1;
+  --accent-foreground: #132a30;
 
-  --destructive: hsl(0 72% 51%);
-  --destructive-foreground: hsl(0 0% 100%);
-  --success: hsl(152 62% 36%);
-  --success-foreground: hsl(0 0% 100%);
-  --warning: hsl(35 92% 46%);
-  --warning-foreground: hsl(0 0% 100%);
-  --info: hsl(204 86% 44%);
-  --info-foreground: hsl(0 0% 100%);
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --success: #25702a;
+  --success-foreground: #ffffff;
+  /* A deep amber: it is also used as text on white, where the brand amber would fail AA. */
+  --warning: #8a5a00;
+  --warning-foreground: #ffffff;
+  --info: #1d4ed8;
+  --info-foreground: #ffffff;
 
-  --chart-1: hsl(250 70% 58%);
-  --chart-2: hsl(172 66% 40%);
-  --chart-3: hsl(35 92% 52%);
-  --chart-4: hsl(330 72% 56%);
-  --chart-5: hsl(204 86% 50%);
+  --chart-1: #2fa897;
+  --chart-2: #155260;
+  --chart-3: #e0a22e;
+  --chart-4: #f07a6a;
+  --chart-5: #3b82f6;
 
-  --sidebar: hsl(240 16% 98%);
-  --sidebar-foreground: hsl(240 10% 28%);
-  --sidebar-muted: hsl(240 6% 50%);
-  --sidebar-accent: hsl(240 14% 93.5%);
-  --sidebar-accent-foreground: hsl(240 15% 10%);
-  --sidebar-active: hsl(250 80% 96%);
-  --sidebar-active-foreground: hsl(250 62% 46%);
-  --sidebar-border: hsl(240 10% 91%);
+  --sidebar: #0a2a33;
+  --sidebar-foreground: #c9dcdc;
+  --sidebar-muted: #8faeb0;
+  --sidebar-accent: #123a44;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-active: #103e43;
+  --sidebar-active-foreground: #6ee0c8;
+  --sidebar-border: #1c3c44;
 
-  --shadow-color: 240 20% 20%;
+  --shadow-color: 192 55% 13%;
 }
 
 .dark {
-  --background: hsl(240 14% 6.5%);
-  --foreground: hsl(240 10% 94%);
-  --card: hsl(240 12% 9%);
-  --card-foreground: hsl(240 10% 94%);
-  --popover: hsl(240 12% 10%);
-  --popover-foreground: hsl(240 10% 94%);
-  --muted: hsl(240 10% 14%);
-  --muted-foreground: hsl(240 6% 64%);
-  --subtle: hsl(240 12% 8%);
-  --border: hsl(240 9% 17%);
-  --input: hsl(240 8% 22%);
-  --ring: hsl(250 85% 70%);
+  --background: #071e24;
+  --foreground: #e2eceb;
+  --card: #0a2a33;
+  --card-foreground: #e2eceb;
+  --popover: #0d3540;
+  --popover-foreground: #e2eceb;
+  --muted: #0d3540;
+  --muted-foreground: #8faeb0;
+  --subtle: #08232a;
+  --border: #1b3d46;
+  --input: #27525c;
+  --ring: #3cc4ae;
 
-  --primary: hsl(250 82% 66%);
-  --primary-foreground: hsl(0 0% 100%);
-  --primary-soft: hsl(250 40% 18%);
-  --primary-soft-foreground: hsl(250 90% 82%);
-  --secondary: hsl(240 9% 15%);
-  --secondary-foreground: hsl(240 10% 92%);
-  --accent: hsl(240 10% 16%);
-  --accent-foreground: hsl(240 10% 95%);
+  --primary: #3cc4ae;
+  --primary-foreground: #052026;
+  --primary-soft: #0e3d40;
+  --primary-soft-foreground: #7ff0d8;
+  --secondary: #0f3a45;
+  --secondary-foreground: #e2eceb;
+  --accent: #114049;
+  --accent-foreground: #f2f6f5;
 
-  --destructive: hsl(0 70% 58%);
-  --destructive-foreground: hsl(0 0% 100%);
-  --success: hsl(152 55% 46%);
-  --success-foreground: hsl(150 40% 8%);
-  --warning: hsl(38 92% 56%);
-  --warning-foreground: hsl(35 60% 8%);
-  --info: hsl(204 86% 60%);
-  --info-foreground: hsl(204 60% 8%);
+  --destructive: #ff8a80;
+  --destructive-foreground: #3b0906;
+  --success: #6bc46f;
+  --success-foreground: #06200a;
+  --warning: #f2b544;
+  --warning-foreground: #2b1d00;
+  --info: #74aeff;
+  --info-foreground: #04162e;
 
-  --chart-1: hsl(250 82% 70%);
-  --chart-2: hsl(172 60% 50%);
-  --chart-3: hsl(38 92% 60%);
-  --chart-4: hsl(330 75% 66%);
-  --chart-5: hsl(204 86% 62%);
+  --chart-1: #2fa897;
+  --chart-2: #6ee0c8;
+  --chart-3: #f2b544;
+  --chart-4: #f07a6a;
+  --chart-5: #60a5fa;
 
-  --sidebar: hsl(240 14% 7.5%);
-  --sidebar-foreground: hsl(240 8% 76%);
-  --sidebar-muted: hsl(240 6% 52%);
-  --sidebar-accent: hsl(240 10% 13%);
-  --sidebar-accent-foreground: hsl(240 10% 96%);
-  --sidebar-active: hsl(250 40% 17%);
-  --sidebar-active-foreground: hsl(250 95% 84%);
-  --sidebar-border: hsl(240 9% 14%);
-
-  --shadow-color: 240 30% 2%;
+  --shadow-color: 195 70% 2%;
 }
 
 @theme inline {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Public Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Familjen Grotesk Variable', 'Public Sans Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-background: var(--background);
@@ -154,6 +150,13 @@
   --color-sidebar-active: var(--sidebar-active);
   --color-sidebar-active-foreground: var(--sidebar-active-foreground);
   --color-sidebar-border: var(--sidebar-border);
+
+  /* Brand colours for brand surfaces (auth panel, logo); everything else uses the semantic tokens. */
+  --color-night: #0a2a33;
+  --color-petrol: #0f3b45;
+  --color-lumen: #2fa897;
+  --color-mint: #6ee0c8;
+  --color-on-night: #c9dcdc;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -219,7 +222,6 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    font-feature-settings: 'cv11', 'ss01', 'ss03';
   }
 
   body {
@@ -232,6 +234,12 @@
   h3,
   h4 {
     @apply tracking-tight;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
   }
 
   ::selection {
@@ -275,11 +283,12 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+  /* Night gradient of the elqyra.com hero. */
   .brand-gradient {
     background-image:
-      radial-gradient(120% 80% at 0% 0%, hsl(258 90% 66% / 0.55) 0%, transparent 55%),
-      radial-gradient(90% 70% at 100% 100%, hsl(220 90% 60% / 0.45) 0%, transparent 60%),
-      linear-gradient(140deg, hsl(252 64% 40%) 0%, hsl(248 58% 26%) 55%, hsl(240 45% 14%) 100%);
+      radial-gradient(90% 60% at 85% 0%, rgb(47 168 151 / 0.28) 0%, transparent 60%),
+      radial-gradient(80% 55% at 0% 100%, rgb(21 82 96 / 0.6) 0%, transparent 60%),
+      linear-gradient(#0a2a33, #0a2a33);
   }
   .bg-grid {
     background-image:

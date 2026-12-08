@@ -1,6 +1,6 @@
 # 04 — Multi-Tenancy & Data Isolation
 
-Splec is a **shared database, shared schema** multi-tenant system. Isolation is enforced in
+Elqyra is a **shared database, shared schema** multi-tenant system. Isolation is enforced in
 **three independent layers** so that a bug in one layer does not leak data:
 
 1. **Identity layer** — the tenant comes only from a verified access token and is re-validated

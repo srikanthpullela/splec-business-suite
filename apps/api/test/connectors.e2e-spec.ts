@@ -528,7 +528,7 @@ describe('Connectors: GitHub & Jira Cloud (e2e)', () => {
 
       const tasks = (await a.as('get', `/api/v1/tasks?projectId=${jiraProjectId}&pageSize=100`).expect(200)).body.items as Record<string, any>[];
       const story = tasks.find((x) => x.title === 'Pay with UPI')!;
-      // A finer Splec status in the same Jira category survives the sync.
+      // A finer Elqyra status in the same Jira category survives the sync.
       await a.as('patch', `/api/v1/tasks/${story.id}`).send({ status: 'CODE_REVIEW' }).expect(200);
       webjIssues[1]!.fields.status = { name: 'In Review', statusCategory: { key: 'indeterminate' } };
       webjIssues[2]!.fields.summary = 'Crash on empty cart (iOS)';

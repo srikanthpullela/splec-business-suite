@@ -175,7 +175,7 @@ export class GithubWebhooksService {
   private process(tx: Tx, link: LinkCtx, event: string, payload: Json): Promise<Outcome> {
     switch (event) {
       case 'ping':
-        return Promise.resolve({ status: 'PROCESSED', summary: 'Ping — GitHub can reach Splec', linked: [] });
+        return Promise.resolve({ status: 'PROCESSED', summary: 'Ping — GitHub can reach Elqyra', linked: [] });
       case 'push':
         return this.onPush(tx, link, payload);
       case 'pull_request':

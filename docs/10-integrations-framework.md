@@ -16,8 +16,8 @@
 
 ## 1. Goals
 
-1. **Native or connected** — every company can use Splec's native module *or* connect the tool it
-   already uses (e.g. keep Jira for tasks, use Splec for CRM and invoicing).
+1. **Native or connected** — every company can use Elqyra's native module *or* connect the tool it
+   already uses (e.g. keep Jira for tasks, use Elqyra for CRM and invoicing).
 2. **Tenant-isolated** — connections, credentials, webhooks and synced data belong to one tenant.
 3. **Safe by default** — least-privilege scopes, encrypted credentials never returned by the API,
    revocation on disconnect, never store user passwords for third-party systems.
@@ -127,7 +127,7 @@ export interface Connector {
   /** Verify signature, de-duplicate, then apply. Throw SignatureError on invalid input. */
   handleWebhook?(ctx: ConnectionContext, hook: InboundWebhook): Promise<{ eventId: string; handled: boolean }>;
 
-  /** React to Splec domain events (e.g. post to Slack, push task updates to Jira). */
+  /** React to Elqyra domain events (e.g. post to Slack, push task updates to Jira). */
   handleEvent?(ctx: ConnectionContext, event: DomainEventEnvelope): Promise<void>;
 
   /** Cheap authenticated call to verify credentials and scopes. */
@@ -186,15 +186,15 @@ can't be exposed before the catalog says so — and a `coming_soon` provider can
 | Planned auth | **GitHub App** installation (short-lived installation tokens) / OAuth | **OAuth 2.0 (3LO)** with rotating refresh tokens | — (API keys are Razorpay's model); Razorpay OAuth for partners optional later |
 | Inbound | `POST /webhooks/github/:repositoryLinkId` — per-repository-link secret (encrypted), `X-Hub-Signature-256` verified over the raw body, de-duplicated by `X-GitHub-Delivery` in `inbound_webhook_events` | none yet (import + incremental sync; Jira webhooks Planned) | `POST /webhooks/razorpay/:connectionId` — `X-Razorpay-Signature` HMAC-SHA256 over the raw body with the company's webhook secret; de-duplicated by event id in `inbound_webhook_events` |
 | What it does | Links repositories to projects (`repository_links`) and creates the repo webhook (manual setup fallback); links commits and PRs to tasks by key; records workflow runs as the project's CI status. **Never triggers deployments** | Imports selected projects and issues; re-import/sync updates linked tasks (dedupe via `external_links`); incremental sync from a watermark with overlap; capped runs resume; 429 retried with `Retry-After` | Pay links, hosted Checkout, signature-verified + server-confirmed recording, signed webhooks, reconciliation refresh — see §11.4 |
-| Disconnect | Removes webhooks Splec created (best effort), wipes token and webhook secrets; links kept as history | Wipes the encrypted token (Jira API tokens can only be revoked by their owner at id.atlassian.com); links kept | Wipes keys; pay pages fall back to offline payment instructions |
+| Disconnect | Removes webhooks Elqyra created (best effort), wipes token and webhook secrets; links kept as history | Wipes the encrypted token (Jira API tokens can only be revoked by their owner at id.atlassian.com); links kept | Wipes keys; pay pages fall back to offline payment instructions |
 | Not yet | OAuth/GitHub App, GitLab/Bitbucket, deployments | OAuth 3LO, two-way sync, Jira webhooks | Gateway refunds via API, Cashfree/Stripe |
 
 Shared building blocks used by these connectors:
 
 - `connectors/http.ts` — JSON client with timeouts, up to 3 retries on HTTP 429 honouring
   `Retry-After` (seconds or HTTP date) else exponential backoff, `redirect: manual` for
-  user-supplied hosts, and error mapping that **never returns 401** to Splec clients (a provider
-  401 must not sign the user out of Splec).
+  user-supplied hosts, and error mapping that **never returns 401** to Elqyra clients (a provider
+  401 must not sign the user out of Elqyra).
 - `external_links` — duplicate-free mapping (unique on tenant, provider, external type/id and local
   entity); all writes are insert-if-absent / upserts.
 - `inbound_webhook_events` — per-provider delivery de-duplication with signature validity and
@@ -226,7 +226,7 @@ Statuses map to `integration_connections.status` (`CONNECTED`, `ERROR`, `DISCONN
 sequenceDiagram
   autonumber
   participant U as User (browser)
-  participant S as Splec API
+  participant S as Elqyra API
   participant P as Provider (e.g. Atlassian)
   U->>S: GET /integrations/jira/authorize (Bearer, integrations.manage)
   S->>S: state = random 32B, store {tenantId, userId, connector, codeVerifier, redirectAfter, exp 10 min} keyed by sha256(state)
@@ -295,7 +295,7 @@ sync/error on the connection). The generic engine below generalises it.
 | Rate limits | `RateLimitedHttpClient`: honours `Retry-After` and provider headers (`X-RateLimit-Remaining`), token-bucket per connection, exponential backoff with jitter for 429/5xx, max attempts, circuit-breaker to `ERROR` after sustained failures. |
 | Retries | Network/5xx/429 retried; 4xx validation errors recorded as item-level failures without aborting the run. |
 | Duplicate prevention | `external_links` (implemented; unique on tenant, provider, external type/id, local entity); every import is an upsert keyed by the link. Local creations pushed outward record the link *before* calling the provider (pending state) to avoid double-creates on retry. |
-| Conflict resolution | Per-field ownership configured per connection: **source of truth = provider** (default for imported tool), **Splec**, or **last-writer-wins** by comparing `external_updated_at` vs `local_updated_at` against the stored link timestamps. Conflicts where both sides changed since last sync are logged to the run and surfaced in the UI; the default resolution follows the configured owner. |
+| Conflict resolution | Per-field ownership configured per connection: **source of truth = provider** (default for imported tool), **Elqyra**, or **last-writer-wins** by comparing `external_updated_at` vs `local_updated_at` against the stored link timestamps. Conflicts where both sides changed since last sync are logged to the run and surfaced in the UI; the default resolution follows the configured owner. |
 | Loop prevention | Changes applied from a sync are tagged (`origin = connectionId`) so the outbound handler doesn't echo them back; content hash on the link skips no-op updates. |
 | Observability | `integration_sync_runs` (status, counts, errors, duration); `last_sync_at`, `last_error` on the connection; alerts on repeated failure. |
 
@@ -326,8 +326,8 @@ sync/error on the connection). The generic engine below generalises it.
 
 Implemented as the built-in `webhooks` connector: endpoints per tenant with event filters, secrets
 encrypted at rest and shown once, HMAC-SHA256 signature
-`X-Splec-Signature: t=<unix>,v1=<hex(hmac(secret, t + "." + body))>`, `X-Splec-Event`,
-`X-Splec-Delivery`, retries with exponential backoff, `webhook_deliveries` log unique per
+`X-Elqyra-Signature: t=<unix>,v1=<hex(hmac(secret, t + "." + body))>`, `X-Elqyra-Event`,
+`X-Elqyra-Delivery`, retries with exponential backoff, `webhook_deliveries` log unique per
 endpoint+event, test endpoint, SSRF protections. Verification example in
 [07-api-design.md](07-api-design.md#5-outgoing-webhooks).
 
@@ -356,12 +356,12 @@ declaration when a connector becomes available.
 | Auth | **OAuth 2.0 (3LO)** with `audience=api.atlassian.com`, `offline_access` for refresh tokens (rotating). **Never ask for or store Jira passwords or personal API tokens of users.** |
 | Scopes | `read:jira-work`, `read:jira-user`, `write:jira-work` (only if two-way sync enabled), `manage:jira-webhook`, `offline_access` |
 | Site selection | After consent, call accessible-resources; user picks the **site** (cloudId) → stored in `config.cloudId`. |
-| Project selection | User selects Jira projects to import and maps each to a new or existing Splec project (Splec project code defaults to the Jira project key). |
+| Project selection | User selects Jira projects to import and maps each to a new or existing Elqyra project (Elqyra project code defaults to the Jira project key). |
 | Import | Issues (type → `TaskType`, status category → `TaskStatus` via a configurable mapping, priority, assignee matched by email to active memberships or left unassigned, sprints → `sprints`, epics → `epic_id`, comments). Stored with links `(jira, issue, <issueId>) ↔ (task, <taskId>)`; Jira key kept in task metadata. |
 | Sync | Dynamic webhooks registered per site (issue created/updated/deleted, comment created, sprint events) + periodic JQL incremental sync (`updated >= cursor`) to catch missed webhooks; Jira webhooks expire and are refreshed by the scheduler. |
-| Conflict handling | Default: Jira is source of truth for imported projects (Splec fields read-only except Splec-only fields such as billing links); optional two-way mode with last-writer-wins per field and conflict log. |
+| Conflict handling | Default: Jira is source of truth for imported projects (Elqyra fields read-only except Elqyra-only fields such as billing links); optional two-way mode with last-writer-wins per field and conflict log. |
 | Duplicate prevention | `external_links` unique on `(connection_id, 'issue', issueId)`; re-running import updates, never duplicates; reconnect re-uses links. |
-| Disconnect | Delete registered webhooks, revoke refresh token, keep imported tasks as native Splec tasks (user choice to archive). |
+| Disconnect | Delete registered webhooks, revoke refresh token, keep imported tasks as native Elqyra tasks (user choice to archive). |
 
 ### 11.2 GitHub — Beta today (fine-grained PAT); GitHub App Planned
 
@@ -377,7 +377,7 @@ declaration when a connector becomes available.
 
 OAuth v2 bot token with `chat:write`, `channels:read`; per-tenant channel mappings
 (e.g. `invoice.issued` → #finance, `task.assigned` → DM via user mapping by email); slash command
-`/splec` (Planned) verified with Slack signing secret + timestamp; messages contain only what the
+`/elqyra` (Planned) verified with Slack signing secret + timestamp; messages contain only what the
 recipient channel members should see (no finance data to non-finance channels by default).
 
 ### 11.4 Razorpay (payments) — Beta (implemented)
@@ -386,12 +386,12 @@ recipient channel members should see (no finance data to non-finance channels by
 |---|---|
 | Auth | Per-company **key id + key secret + webhook secret**, entered by an admin with `integrations.manage`, validated against Razorpay and stored encrypted in `integration_connections`. Mode (`test` / `live`) derived from the key id prefix. One connection per company. |
 | Pay links | `POST /invoices/:id/pay-link` → `/pay/:token`: 256-bit random token, only SHA-256 stored (`share_links`), revocable, expiring; only the newest 5 per invoice stay active. Only payable invoices get links. |
-| Checkout | `POST /public/pay/:token/order` creates a Razorpay order for the exact balance due in paise (`payment_orders`; reused for 15 min for the same amount; ₹1 minimum). Hosted Checkout collects UPI/card/net banking — **no card data touches Splec**. |
+| Checkout | `POST /public/pay/:token/order` creates a Razorpay order for the exact balance due in paise (`payment_orders`; reused for 15 min for the same amount; ₹1 minimum). Hosted Checkout collects UPI/card/net banking — **no card data touches Elqyra**. |
 | Confirmation | `POST /public/pay/:token/verify` checks the Checkout signature **and** fetches the payment from Razorpay before recording — never trusts the browser alone. |
 | Webhooks | `POST /webhooks/razorpay/:connectionId` for `payment.captured`, `order.paid`, `payment.failed`; `X-Razorpay-Signature` (HMAC-SHA256 of the raw body with the webhook secret) verified in constant time; event ids de-duplicated in `inbound_webhook_events`; repeated invalid signatures → 429. |
 | Idempotent recording | Verify, webhook and the staff *Refresh* (reconciliation) all call one recording path: invoice row lock + unique `payments (tenant_id, gateway, gateway_payment_id)` → exactly one payment; receipt number; `payment.received`. |
 | Edge cases | Money actually received is never rejected: overpayments and payments on cancelled/draft invoices are recorded and **flagged for review** (notes + audit); balance never goes negative. `payment.failed` marks the order `FAILED` and never records money. Rejected stored keys flag the connection. |
-| Planned | Refunds via the Razorpay API (refunds are currently *recorded* in Splec only), Cashfree / Stripe via the same gateway interface, SaaS subscription billing (P8). |
+| Planned | Refunds via the Razorpay API (refunds are currently *recorded* in Elqyra only), Cashfree / Stripe via the same gateway interface, SaaS subscription billing (P8). |
 
 ## 12. Adding a new connector
 

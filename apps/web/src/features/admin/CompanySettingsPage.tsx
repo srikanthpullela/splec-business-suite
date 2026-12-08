@@ -416,7 +416,7 @@ function BrandingSection({
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [logoUrl]);
   const validUrl = /^https?:\/\/\S+$/i.test(logoUrl);
-  const color = /^#[0-9a-fA-F]{6}$/.test(brandColor) ? brandColor : '#5b3fd9';
+  const color = /^#[0-9a-fA-F]{6}$/.test(brandColor) ? brandColor : '#0f3b45';
   return (
     <Card>
       <CardHeader>
@@ -437,7 +437,7 @@ function BrandingSection({
                 onChange={(e) => setColor(e.target.value)}
                 className="h-9 w-12 cursor-pointer rounded-lg border border-input bg-background p-1 disabled:cursor-not-allowed"
               />
-              <Input placeholder="#5b3fd9" className="font-mono" maxLength={7} {...register('brandColor')} />
+              <Input placeholder="#0f3b45" className="font-mono" maxLength={7} {...register('brandColor')} />
             </div>
           </FormField>
         </div>

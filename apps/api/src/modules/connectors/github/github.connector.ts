@@ -72,7 +72,7 @@ export class GithubConnector implements Connector {
     });
   }
 
-  /** Removes the webhooks Splec created (best effort), then wipes the token and every webhook secret. */
+  /** Removes the webhooks Elqyra created (best effort), then wipes the token and every webhook secret. */
   async disconnect(connectionId: string): Promise<void> {
     const tenantId = await this.tenantOf(connectionId);
     if (!tenantId) return;

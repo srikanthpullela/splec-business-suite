@@ -21,20 +21,20 @@ const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(INTEGRATION_CA
 function howItWorks(p: IntegrationCatalogItemDto): string[] {
   if (p.key === 'webhooks') {
     return [
-      'Add one or more HTTPS endpoints and choose which Splec events each one receives.',
-      'Every delivery is a JSON POST signed with HMAC-SHA256 (X-Splec-Signature) so your server can verify it came from Splec.',
+      'Add one or more HTTPS endpoints and choose which Elqyra events each one receives.',
+      'Every delivery is a JSON POST signed with HMAC-SHA256 (X-Elqyra-Signature) so your server can verify it came from Elqyra.',
       'Failed deliveries are retried automatically with exponential backoff, and every attempt is logged.',
     ];
   }
   switch (p.authType) {
     case 'oauth2':
-      return [`You will sign in to ${p.name} and approve access for your company.`, 'Splec stores the granted token encrypted and syncs on a schedule and via webhooks.'];
+      return [`You will sign in to ${p.name} and approve access for your company.`, 'Elqyra stores the granted token encrypted and syncs on a schedule and via webhooks.'];
     case 'api_key':
-      return [`You will paste an API key from your ${p.name} account.`, 'Splec validates the key, stores it encrypted and uses it only for this company.'];
+      return [`You will paste an API key from your ${p.name} account.`, 'Elqyra validates the key, stores it encrypted and uses it only for this company.'];
     case 'webhook':
-      return [`You will paste an incoming webhook URL from ${p.name}.`, 'Splec posts notifications to it when the events you choose happen.'];
+      return [`You will paste an incoming webhook URL from ${p.name}.`, 'Elqyra posts notifications to it when the events you choose happen.'];
     default:
-      return [`Splec will generate files you can import into ${p.name}.`];
+      return [`Elqyra will generate files you can import into ${p.name}.`];
   }
 }
 
@@ -91,7 +91,7 @@ export default function MarketplacePage() {
     <div className="space-y-6">
       <PageHeader
         title="Integration Marketplace"
-        description="Use Splec's native modules or connect the tools you already use."
+        description="Use Elqyra's native modules or connect the tools you already use."
         actions={
           <Button variant="outline" onClick={() => navigate('/integrations/connected')}>
             <Plug /> Connected apps{connectedCount ? ` (${connectedCount})` : ''}
@@ -102,7 +102,7 @@ export default function MarketplacePage() {
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-4 bg-gradient-to-br from-primary-soft/70 via-card to-card p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
-            <h2 className="text-lg font-semibold tracking-tight">Use Splec's native modules or connect the tools you already use</h2>
+            <h2 className="text-lg font-semibold tracking-tight">Use Elqyra's native modules or connect the tools you already use</h2>
             <p className="max-w-2xl text-sm text-muted-foreground">
               CRM, projects, tasks and invoicing work out of the box. Connectors marked <strong>Available</strong> work today; everything else is
               clearly labelled <strong>Coming soon</strong> — we never show a connection that doesn't exist.
@@ -246,7 +246,7 @@ export default function MarketplacePage() {
                   <h3 className="text-sm font-semibold">What syncs</h3>
                   <p className="text-sm text-muted-foreground">
                     {open.key === 'webhooks'
-                      ? 'Splec → your systems: CRM, project, task, invoice, payment, expense, team and integration events you select.'
+                      ? 'Elqyra → your systems: CRM, project, task, invoice, payment, expense, team and integration events you select.'
                       : `${open.capabilities.join(', ')}.`}
                   </p>
                 </section>

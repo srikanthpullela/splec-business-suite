@@ -5,7 +5,7 @@ describe('suggestProjectCode', () => {
   it.each([
     ['Website Revamp', 'WR'],
     ['mobile app for acme corp ltd', 'MAFA'],
-    ['Splec', 'SPL'],
+    ['Elqyra', 'ELQ'],
     ['ERP', 'ERP'],
     ['  e-commerce  platform ', 'ECP'],
     ['2025 Audit', 'P2A'],

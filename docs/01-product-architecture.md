@@ -7,7 +7,7 @@ disconnected tools: a CRM, a Jira-like tracker, spreadsheets for invoices, an ac
 HR sheets, chat and email. Data is re-typed between them, nobody sees profitability per project,
 and clients get status updates by email.
 
-**Splec Business Suite** is a single, multi-tenant business operating system that connects the
+**Elqyra Business Suite** is a single, multi-tenant business operating system that connects the
 lead → client → project → task → invoice → payment chain in one data model, while letting
 companies **keep the tools they already love** through an integrations marketplace (e.g. use
 native tasks *or* connect Jira).
@@ -47,7 +47,7 @@ flowchart LR
     U3[Client contacts<br/>client portal]
   end
 
-  SPLEC[[Splec Business Suite<br/>SPA + REST API]]
+  ELQYRA[[Elqyra Business Suite<br/>SPA + REST API]]
 
   DB[(PostgreSQL<br/>shared schema + RLS)]
   SMTP[SMTP provider<br/>Brevo / Resend - optional]
@@ -57,16 +57,16 @@ flowchart LR
   LLM[LLM provider<br/>Planned P7]
   OBJ[Object storage<br/>Planned]
 
-  U1 -->|HTTPS| SPLEC
-  U2 -->|HTTPS| SPLEC
-  U3 -.->|HTTPS| SPLEC
-  SPLEC --> DB
-  SPLEC -->|verification, reset, invites| SMTP
-  SPLEC -->|signed HTTP POST| HOOKS
-  SPLEC -.->|OAuth, REST, webhooks| JIRA
-  SPLEC -.->|orders, signed webhooks| PAY
-  SPLEC -.->|tool calls, prompts| LLM
-  SPLEC -.->|signed URLs| OBJ
+  U1 -->|HTTPS| ELQYRA
+  U2 -->|HTTPS| ELQYRA
+  U3 -.->|HTTPS| ELQYRA
+  ELQYRA --> DB
+  ELQYRA -->|verification, reset, invites| SMTP
+  ELQYRA -->|signed HTTP POST| HOOKS
+  ELQYRA -.->|OAuth, REST, webhooks| JIRA
+  ELQYRA -.->|orders, signed webhooks| PAY
+  ELQYRA -.->|tool calls, prompts| LLM
+  ELQYRA -.->|signed URLs| OBJ
 ```
 
 Dashed arrows are Planned.

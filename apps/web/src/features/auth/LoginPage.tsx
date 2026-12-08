@@ -33,7 +33,7 @@ export default function LoginPage() {
       aside={
         config.registrationEnabled ? (
           <>
-            New to Splec?{' '}
+            New to Elqyra?{' '}
             <Link to="/register" className="font-medium text-primary hover:underline">
               Create an account
             </Link>
@@ -102,7 +102,7 @@ function CredentialsStep({
 
   return (
     <>
-      <AuthHeading title="Welcome back" description="Sign in to your Splec workspace." />
+      <AuthHeading title="Welcome back" description="Sign in to your Elqyra workspace." />
       {sp.get('next') && !formError && (
         <Alert variant="info" className="mb-5">
           Please sign in to continue.

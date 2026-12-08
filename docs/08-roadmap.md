@@ -13,7 +13,7 @@ OAuth); Beta connectors are labelled as such in the marketplace.
 
 ```mermaid
 gantt
-  title Splec Business Suite — phase plan (indicative)
+  title Elqyra Business Suite — phase plan (indicative)
   dateFormat YYYY-MM-DD
   axisFormat %b %Y
   section Foundation
@@ -141,7 +141,7 @@ gateway refunds, e-invoicing and the compliance review remain.
 | Workload view (open assigned work vs weekly capacity) | ✅ |
 | Sprints: planning (scope from backlog), start / complete with carry-over, burndown & burnup, velocity | ✅ |
 | Releases: scope, progress, generated changelog, release action (`release.released`) | ✅ |
-| **GitHub connector (Beta):** fine-grained personal access token; repository ↔ project links; signed webhooks (`X-Hub-Signature-256`, de-duplicated); commits / PRs linked to tasks by key; workflow runs shown as CI status. Splec never triggers deployments | ✅ Beta |
+| **GitHub connector (Beta):** fine-grained personal access token; repository ↔ project links; signed webhooks (`X-Hub-Signature-256`, de-duplicated); commits / PRs linked to tasks by key; workflow runs shown as CI status. Elqyra never triggers deployments | ✅ Beta |
 | **Jira Cloud connector (Beta):** site + email + API token; import projects & issues with de-duplication via `external_links`; incremental re-sync; 429 retry with `Retry-After` | ✅ Beta |
 | GitHub App / OAuth and Jira OAuth 2.0 (3LO) | ⬜ |
 | Two-way Jira sync; GitLab / Bitbucket | ⬜ |
@@ -237,7 +237,7 @@ deployment, monitoring, docs.
 | Plans (Free, Starter, Professional, Business, Enterprise) & 14-day Professional trial | ✅ |
 | Subscription page, plan change recorded | ✅ |
 | Platform admin: tenants (status), plans | ✅ |
-| SaaS billing (Razorpay subscriptions / Stripe), invoices for Splec itself (`saas_invoices`) | ⬜ |
+| SaaS billing (Razorpay subscriptions / Stripe), invoices for Elqyra itself (`saas_invoices`) | ⬜ |
 | Usage metering & limit enforcement for all limits | 🟡 (employees/projects) |
 | Onboarding checklist & sample data | 🟡 |
 | Data export, account deletion | ⬜ |

@@ -88,7 +88,7 @@ export default function AcceptInvitationPage() {
       <AuthHeading
         title={`Join ${inv.tenantName}`}
         description={
-          inv.invitedByName ? `${inv.invitedByName} invited you to collaborate on Splec.` : 'You’ve been invited to collaborate on Splec.'
+          inv.invitedByName ? `${inv.invitedByName} invited you to collaborate on Elqyra.` : 'You’ve been invited to collaborate on Elqyra.'
         }
       />
       <div className="mb-6 flex items-center gap-3 rounded-xl border bg-subtle p-3.5">
@@ -187,7 +187,7 @@ function ExistingUserForm({
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        You already have a Splec account. Enter your password to add this company to it.
+        You already have an Elqyra account. Enter your password to add this company to it.
       </p>
       <input type="email" autoComplete="username" value={email} readOnly hidden />
       <FormField

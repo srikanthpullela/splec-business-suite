@@ -129,7 +129,7 @@ const orderInclude = { invoice: { select: { number: true, client: { select: { na
 /**
  * Online invoice payments through the company's own Razorpay account: public checkout (order + verify),
  * idempotent recording shared by checkout, webhooks and reconciliation, and the admin status/order views.
- * A payment is only ever recorded after Splec has confirmed it server-side (signature + Razorpay API or a
+ * A payment is only ever recorded after Elqyra has confirmed it server-side (signature + Razorpay API or a
  * signed webhook) — never on the browser's word.
  */
 @Injectable()

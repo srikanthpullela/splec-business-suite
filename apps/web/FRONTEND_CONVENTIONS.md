@@ -1,4 +1,4 @@
-# Splec web — frontend conventions
+# Elqyra web — frontend conventions
 
 Stack: React 19 · react-router 7 · React Query 5 · react-hook-form + zod 4 · Tailwind 4 (tokens in `src/index.css`) · Radix (`radix-ui`) · sonner · lucide-react.
 Imports: `@/…` → `apps/web/src`, `@splec/shared` → shared TS source. Commands (from repo root): `npm run typecheck|test|build -w @splec/web`.

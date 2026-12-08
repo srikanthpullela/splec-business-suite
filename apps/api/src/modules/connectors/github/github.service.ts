@@ -186,8 +186,8 @@ export class GithubService {
       secret: reason === null ? null : secret,
       message:
         reason === null
-          ? `Webhook created on ${fullName}. New commits, pull requests and CI runs will appear in Splec.`
-          : `Repository linked, but Splec couldn't create the webhook: ${reason}. Add it manually in GitHub (Settings → Webhooks) with the URL and secret below.`,
+          ? `Webhook created on ${fullName}. New commits, pull requests and CI runs will appear in Elqyra.`
+          : `Repository linked, but Elqyra couldn't create the webhook: ${reason}. Add it manually in GitHub (Settings → Webhooks) with the URL and secret below.`,
     };
   }
 
