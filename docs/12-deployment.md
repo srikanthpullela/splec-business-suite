@@ -21,6 +21,8 @@ npm run dev                     # terminal 2 — API :4000 + web :5173 (Vite pro
 
 Open http://localhost:5173. The seed prints the platform-admin password (generated once unless `SEED_ADMIN_PASSWORD` is set)
 and the demo logins. API docs: http://localhost:4000/api/docs.
+The seed gives the platform admin's companies (Enterprise) and the demo company an open-ended plan instead of the 14-day
+trial; companies that sign up still start with the trial.
 
 Production-like single process locally:
 
@@ -60,52 +62,85 @@ JWT secret (it generates a private one in `apps/api/.env`).
 
 | Option | Web service | Database | Persistence | Effort |
 |---|---|---|---|---|
-| **A. Render Blueprint** | Render free web service | Render free Postgres | DB expires after 30 days (+14-day grace) unless upgraded | ~10 min |
-| **B. Render + Neon** (recommended) | Render free web service | Neon free Postgres (0.5 GB) | Permanent | ~10 min |
-| **C. Render + Supabase** | Render free web service | Supabase free Postgres (500 MB) | Permanent (pauses after 7 days idle) | ~10 min |
-| **D. Any Docker host** | `Dockerfile` (Koyeb, Fly.io, Railway, Cloud Run…) | Any Postgres | Depends | ~15 min |
+| **A. Render Blueprint + Neon** (recommended) | Render free web service (`render.yaml`) | Neon free Postgres (1 GB) | Permanent, no expiry | ~15 min |
+| **B. Render + Supabase** | Render free web service (`render.yaml`) | Supabase free Postgres (500 MB) | Permanent (pauses after 7 days idle) | ~15 min |
+| **C. Any Docker host** | `Dockerfile` (Koyeb, Fly.io, Railway, Cloud Run…) | Any Postgres | Depends | ~15 min |
 
 Render free tier facts (checked December 2026): the web service has 0.1 CPU / 512 MB RAM and **sleeps after 15 minutes
 without traffic** (Render shows a loading page and wakes it in about a minute); builds run on 2 CPU / 8 GB with 500 free
-build minutes a month; a free Postgres database holds 1 GB, has no backups and **expires after 30 days** (14-day grace to
-upgrade, then deleted); free web services **can't send email on ports 25/465/587** — use port 2525 (e.g. Brevo).
-No credit card is needed for free services.
+build minutes a month; free web services **can't send email on ports 25/465/587** — use port 2525 (e.g. Brevo).
+No credit card is needed for free services. Render's own free Postgres isn't used: it holds 1 GB, has no backups and
+**expires after 30 days** (14-day grace to upgrade, then it is deleted).
 
-### A. Render Blueprint (fastest)
+Neon free tier facts (checked December 2026): **no expiry**; per project 1 GB of storage, 100 CU-hours of compute a month
+(about 400 hours at the smallest size, 0.25 CU), 5 GB of public network transfer a month and a 6-hour restore window.
+The compute **scales to zero after 5 minutes idle** (can't be disabled on Free). While the Render service is awake the
+outbox polls the database every 2 s, so Neon stays awake too and sleeps about 5 minutes after Render does. Keep the
+compute size at 0.25 CU so the hours last.
 
-1. Sign in at <https://dashboard.render.com> with **GitHub**, using the account that owns this repository.
-2. **New → Blueprint** → connect GitHub → give Render access to this repository (*Only select repositories* is fine) →
-   select it. Render reads `render.yaml` and lists a web service (`splec-business-suite`) and a database (`splec-db`).
-3. Enter **`SEED_ADMIN_PASSWORD`** — your password for `admin@splec.dev` (10+ characters with upper- and lower-case
-   letters and a number). It is the only value you're asked for; secrets are generated automatically.
-4. Click **Apply**. The first build and deploy take about 5–10 minutes (`npm ci --include=dev && npm run build`, then
+### A. Render Blueprint + Neon (recommended)
+
+**Database (Neon)**
+
+1. Sign up at <https://neon.com> and create a project: **Postgres 18** (Render's default version) in **AWS Asia Pacific
+   (Singapore)**, next to the Render service (`region: singapore` in `render.yaml`).
+2. Click **Connect**, turn **Connection pooling** off and copy the URL — it signs in as the database owner. Give it the
+   query string `?sslmode=require&connect_timeout=15` (the timeout leaves time for a sleeping compute to wake). A single
+   long-running server needs no pooler: the app keeps its own pool of `DB_POOL_SIZE` (10) connections.
+3. Create the tables, then the restricted role `splec_app`, which can't bypass Row-Level Security (Neon's owner role can).
+   This needs PostgreSQL 18+ client tools. Moving an existing database? Restore it instead of running the migrations
+   ([below](#move-an-existing-render-database-to-neon)), then run the role script.
+   ```bash
+   (cd apps/api && DATABASE_URL="<owner URL>" DIRECT_DATABASE_URL="<owner URL>" npx prisma migrate deploy)
+   psql "<owner URL>" -v app_password='<strong password>' -f scripts/create-app-role.sql
+   ```
+4. The two connection strings for Render, both direct URLs ending in `?sslmode=require&connect_timeout=15`:
+   - `DATABASE_URL` = `postgresql://splec_app:<strong password>@<host>/<database>?sslmode=require&connect_timeout=15`
+     (host and database as in the owner URL; percent-encode any `@ : / ? #` in the password)
+   - `DIRECT_DATABASE_URL` = the owner URL, used only by `prisma migrate deploy`
+
+**Web service (Render)**
+
+5. Sign in at <https://dashboard.render.com> with **GitHub**, using the account that owns this repository.
+6. **New → Blueprint** → connect GitHub → give Render access to this repository (*Only select repositories* is fine) →
+   select it. Render reads `render.yaml` and lists one web service (`splec-business-suite`).
+7. Enter `DATABASE_URL` and `DIRECT_DATABASE_URL` (step 4) and **`SEED_ADMIN_PASSWORD`** — your password for
+   `admin@splec.dev` (10+ characters with upper- and lower-case letters and a number). Other secrets are generated
+   automatically.
+8. Click **Apply**. The first build and deploy take about 5–10 minutes (`npm ci --include=dev && npm run build`, then
    `prisma migrate deploy`; the server starts listening first and creates the demo company in the background).
-5. Open `https://splec-business-suite.onrender.com` (Render adds a suffix if the name is taken) → click
+9. Open `https://splec-business-suite.onrender.com` (Render adds a suffix if the name is taken) → click
    **Explore the demo company**, or sign in as `admin@splec.dev`. Every push to `main` redeploys automatically.
 
 Optional environment variables (service → *Environment*): `SEED_DEMO_PASSWORD` (default `SplecDemo@2026`), `SMTP_URL` (e.g.
 `smtp://USER:KEY@smtp-relay.brevo.com:2525`) and `MAIL_FROM` for real email, `DEMO_LOGIN_ENABLED=false` to hide the demo button.
 
-Before day 30 either upgrade the database (Render's smallest paid Postgres) or move to Neon (B) — free databases are deleted
-after the grace period.
+#### Move an existing Render database to Neon
 
-### B. Render + Neon (permanent free database)
+Earlier versions of `render.yaml` also created a free Render database (`splec-db`), which is deleted after 30 days plus the
+grace period. To keep its data, create the Neon project (steps 1–2), then with PostgreSQL 18+ client tools
+(`pg_dump --version`):
 
-1. Create a free project at neon.tech (region close to your users, e.g. Singapore / Mumbai). Copy two connection strings:
-   the **pooled** one (host contains `-pooler`) and the **direct** one.
-2. In `render.yaml` delete the `databases:` block and the two `fromDatabase` entries, then in Render set:
-   - `DATABASE_URL` = pooled URL + `&pgbouncer=true&connection_limit=5`
-   - `DIRECT_DATABASE_URL` = direct URL (used by `prisma migrate deploy`)
-3. Deploy as in A.
-4. Neon's default role can bypass Row-Level Security (the API logs a warning at startup). Create the restricted role with
-   `scripts/create-app-role.sql` and use it in `DATABASE_URL` so PostgreSQL enforces tenant isolation as well as the app.
+```bash
+PGOPTIONS="-c app.system_context=on" pg_dump -Fc --no-owner --no-acl --enable-row-security "<Render External Database URL>" -f splec.dump
+pg_restore --no-owner --no-acl --single-transaction -d "<Neon owner URL>" splec.dump
+psql "<Neon owner URL>" -v app_password='<strong password>' -f scripts/create-app-role.sql
+```
 
-### C. Supabase
+Plain `pg_dump` stops with "query would be affected by row-level security policy" because forced Row-Level Security
+applies to the table owner too; `PGOPTIONS` sets the app's audited system context so the policies return every row, and
+`--single-transaction` makes a failed restore leave nothing behind.
 
-Same as B using Supabase's *Transaction pooler* URL (port 6543, append `?pgbouncer=true&connection_limit=5`) for `DATABASE_URL`
+In Render open the service → **Environment**, set `DATABASE_URL` and `DIRECT_DATABASE_URL` (step 4) → **Save and deploy**.
+Once the site works and its log shows `Row-Level Security enforced for database role "splec_app"`, delete the Render
+database: `render.yaml` no longer manages it.
+
+### B. Render + Supabase
+
+Same as A using Supabase's *Transaction pooler* URL (port 6543, append `?pgbouncer=true&connection_limit=5`) for `DATABASE_URL`
 and the *Session/direct* URL (port 5432) for `DIRECT_DATABASE_URL`.
 
-### D. Docker
+### C. Docker
 
 ```bash
 docker build -t splec-suite .
@@ -121,8 +156,9 @@ docker run -p 4000:4000 \
 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
-| `DATABASE_URL` | ✅ | — | Runtime connection (pooled OK) |
-| `DIRECT_DATABASE_URL` | ✅ | — | Direct connection for migrations |
+| `DATABASE_URL` | ✅ | — | Runtime connection — in production the restricted `splec_app` role (pooled OK) |
+| `DIRECT_DATABASE_URL` | ✅ | — | Direct connection as the database owner, for migrations |
+| `DB_POOL_SIZE` | | `10` | Database connections the app keeps open (unless `DATABASE_URL` sets `connection_limit`) |
 | `JWT_ACCESS_SECRET` | ✅ | — | ≥ 32 chars, signs 15-min access tokens |
 | `ENCRYPTION_KEY` | ✅ | — | 32 random bytes (base64) — encrypts integration credentials & MFA secrets. **Never change it after go-live** (existing secrets become unreadable). |
 | `APP_URL` | prod | `RENDER_EXTERNAL_URL` or `http://localhost:5173` | Public URL used in email links |

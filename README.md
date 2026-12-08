@@ -56,6 +56,8 @@ Demo company **Nimbus Digital (Demo)** — every user's password is `SplecDemo@2
 | client@demo.splec.dev | Client portal user (Zenith Retail) — opens at `/portal` |
 
 Platform Super Admin: `admin@splec.dev` (owner of the real, empty **Splec Developers** company).
+The seed gives the platform admin's companies (Enterprise) and the demo company an open-ended plan instead of the 14-day
+trial; companies that sign up still start with the trial.
 
 ## Share it with others (free)
 
@@ -66,8 +68,8 @@ takes about a minute to wake the server). Click **Explore the demo company**, or
 
 - **Quick, temporary:** `npm run demo` (in Terminal) runs everything and prints a public HTTPS link. It works while your computer is
   awake and the command runs; the address changes each time it restarts.
-- **Permanent:** see **[docs/12-deployment.md](docs/12-deployment.md)** — one-click Render Blueprint (`render.yaml`) or Render + Neon
-  for a permanent free database, or the `Dockerfile` on any host. With `DEMO_LOGIN_ENABLED=true`, visitors can click **Explore the demo company**
+- **Permanent:** see **[docs/12-deployment.md](docs/12-deployment.md)** — Render Blueprint (`render.yaml`) with a free Neon
+  database that doesn't expire, or the `Dockerfile` on any host. With `DEMO_LOGIN_ENABLED=true`, visitors can click **Explore the demo company**
 without an account; anyone can also register their own isolated company.
 
 ## Repository layout

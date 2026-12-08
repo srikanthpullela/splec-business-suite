@@ -1,8 +1,9 @@
-# Render Blueprint — one free web service (API + web app) + one free PostgreSQL database.
-# Deploy: Render dashboard → New → Blueprint → select this repo → enter SEED_ADMIN_PASSWORD → Apply.
+# Render Blueprint — one free web service (API + web app). The database is Neon's free tier, which has
+# no expiry (Render's free Postgres expires after 30 days) — setup in docs/12-deployment.md.
+# Deploy: Render dashboard → New → Blueprint → select this repo → enter DATABASE_URL, DIRECT_DATABASE_URL
+# and SEED_ADMIN_PASSWORD → Apply.
 # Free tier notes (docs/12-deployment.md): the web service sleeps after 15 min without traffic
-# (waking takes about a minute); free Postgres expires after 30 days (+14-day grace) unless upgraded
-# or replaced (e.g. Neon); free web services can't send email on ports 25/465/587 (use port 2525).
+# (waking takes about a minute); free web services can't send email on ports 25/465/587 (use port 2525).
 services:
   - type: web
     name: splec-business-suite
@@ -20,14 +21,15 @@ services:
         value: "22"
       - key: NODE_ENV
         value: production
+      # Neon, both direct (non-pooled) URLs ending ?sslmode=require&connect_timeout=15.
+      # DATABASE_URL: the restricted app role splec_app, which cannot bypass Row-Level Security
+      # (created with scripts/create-app-role.sql).
+      # DIRECT_DATABASE_URL: the database owner, used only by `prisma migrate deploy`
+      # (schema.prisma: directUrl = env("DIRECT_DATABASE_URL")).
       - key: DATABASE_URL
-        fromDatabase:
-          name: splec-db
-          property: connectionString
+        sync: false
       - key: DIRECT_DATABASE_URL
-        fromDatabase:
-          name: splec-db
-          property: connectionString
+        sync: false
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: ENCRYPTION_KEY
@@ -40,17 +42,10 @@ services:
         value: "true"
       - key: SEED_ADMIN_EMAIL
         value: admin@splec.dev
-      # The only value Render asks for: your platform-admin password (admin@splec.dev).
+      # Your platform-admin password (admin@splec.dev).
       - key: SEED_ADMIN_PASSWORD
         sync: false
       # Optional, add later in the dashboard: SEED_DEMO_PASSWORD (default SplecDemo@2026),
       # SMTP_URL (e.g. smtp://user:pass@smtp-relay.brevo.com:2525) to send real email.
       - key: MAIL_FROM
         value: "Splec Business Suite <no-reply@splec.dev>"
-
-databases:
-  - name: splec-db
-    plan: free
-    region: singapore
-    databaseName: splec
-    user: splec

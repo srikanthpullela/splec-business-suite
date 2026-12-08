@@ -10,6 +10,8 @@
  *    "Nimbus Digital (Demo)" (tenants.is_demo = true) with realistic sample data and
  *    demo users that share SEED_DEMO_PASSWORD, so people you share the app with can
  *    explore every role.
+ * 4. Gives the platform admin's companies and the demo company an open-ended plan
+ *    instead of a trial (see complimentary-plans.ts).
  */
 import 'reflect-metadata';
 
@@ -22,6 +24,7 @@ import { resetEnvCache } from '../core/config/env';
 import { PasswordService } from '../core/auth/password.service';
 import { Db } from '../core/db/db.service';
 import { CompaniesService } from '../modules/companies/companies.service';
+import { ensureComplimentaryPlans } from './complimentary-plans';
 import { seedDemoData } from './demo-data';
 
 function loadDotEnv(file = path.resolve(process.cwd(), '.env')) {
@@ -100,10 +103,14 @@ async function seed() {
     demoSummary = await seedDemoData(app, process.env.SEED_DEMO_PASSWORD || 'SplecDemo@2026');
   }
 
+  // ── Open-ended plans for the operator's and demo companies ─────
+  const complimentary = await ensureComplimentaryPlans(db, admin.id);
+
   await app.close();
 
   console.log('\n✔ Seed complete');
   console.log(`  Platform admin: ${adminEmail}${generatedAdminPassword ? `  password: ${generatedAdminPassword}  (shown once — change it after signing in)` : ''}`);
+  if (complimentary.length) console.log(`  Trial replaced with an open-ended plan: ${complimentary.join(', ')}`);
   if (demoSummary) console.log(demoSummary);
 }
 

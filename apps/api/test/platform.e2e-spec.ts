@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { INTEGRATION_PROVIDERS } from '@splec/shared';
@@ -8,6 +8,7 @@ import { Db } from '../src/core/db/db.service';
 import { PrismaService } from '../src/core/db/prisma.service';
 import { EventBus } from '../src/core/events/event-bus';
 import { OutboxDispatcher } from '../src/core/events/outbox-dispatcher.service';
+import { ensureComplimentaryPlans } from '../src/seed/complimentary-plans';
 import { createTestApp, registerCompany, type TestCompany } from './helpers';
 
 interface Received {
@@ -378,6 +379,51 @@ describe('Platform: integrations, webhooks, subscription, super admin (e2e)', ()
         .expect(200);
       expect(upd.body.highlights).toContain('Test highlight');
       await admin.as('patch', `/api/v1/platform/plans/${business.id}`).send({ highlights: business.highlights }).expect(200);
+    });
+  });
+
+  describe('complimentary plans (seed)', () => {
+    it('gives operator and demo companies an open-ended plan once; other trials and hand-picked plans are left alone', async () => {
+      const prisma = app.get(PrismaService);
+      const suffix = randomUUID().slice(0, 8);
+      const [operatorCo, demoCo, otherCo] = await Promise.all([
+        registerCompany(app, `Operator ${suffix}`),
+        registerCompany(app, `Demo ${suffix}`),
+        registerCompany(app, `Other ${suffix}`),
+      ]);
+      await prisma.tenant.update({ where: { id: demoCo.tenantId }, data: { isDemo: true } });
+      const operator = await prisma.user.findUniqueOrThrow({ where: { email: operatorCo.email } });
+      const subscription = (tenantId: string) =>
+        db().system('test', (tx) => tx.subscription.findUniqueOrThrow({ where: { tenantId }, include: { plan: true, tenant: true } }));
+
+      const changed = await ensureComplimentaryPlans(db(), operator.id);
+      expect(changed).toEqual(expect.arrayContaining([`Operator ${suffix}`, `Demo ${suffix}`]));
+      expect(changed).not.toContain(`Other ${suffix}`);
+      expect(await subscription(operatorCo.tenantId)).toMatchObject({
+        plan: { key: 'enterprise' },
+        status: 'ACTIVE',
+        trialEndsAt: null,
+        currentPeriodEnd: null,
+        tenant: { status: 'ACTIVE' },
+      });
+      expect(await subscription(demoCo.tenantId)).toMatchObject({
+        plan: { key: 'professional' },
+        status: 'ACTIVE',
+        trialEndsAt: null,
+        currentPeriodEnd: null,
+        tenant: { status: 'ACTIVE' },
+      });
+      expect(await subscription(otherCo.tenantId)).toMatchObject({ plan: { key: 'professional' }, status: 'TRIALING', tenant: { status: 'TRIAL' } });
+      const audit = await prisma.platformAuditLog.findFirstOrThrow({ where: { action: 'tenant.updated', targetId: operatorCo.tenantId } });
+      expect(audit.data).toMatchObject({ reason: 'Complimentary plan (seed)', changes: { plan: { from: 'professional', to: 'enterprise' } } });
+
+      // A plan picked by hand (still ACTIVE) is never overwritten.
+      const starter = await prisma.plan.findUniqueOrThrow({ where: { key: 'starter' } });
+      await db().system('test', (tx) => tx.subscription.update({ where: { tenantId: operatorCo.tenantId }, data: { planId: starter.id } }));
+      const again = await ensureComplimentaryPlans(db(), operator.id);
+      expect(again).not.toContain(`Operator ${suffix}`);
+      expect(again).not.toContain(`Demo ${suffix}`);
+      expect(await subscription(operatorCo.tenantId)).toMatchObject({ plan: { key: 'starter' }, status: 'ACTIVE', trialEndsAt: null });
     });
   });
 });
