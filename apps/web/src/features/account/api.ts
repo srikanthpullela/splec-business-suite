@@ -13,7 +13,7 @@ export interface MfaSetupResponse {
 export function useUpdateProfile() {
   const { refreshSession } = useAuth();
   return useMutation({
-    mutationFn: (body: { firstName: string; lastName: string }) => api.patch<SessionUser>('/auth/me', body),
+    mutationFn: (body: { firstName: string; lastName: string; secondaryEmail: string | null }) => api.patch<SessionUser>('/auth/me', body),
     onSuccess: () => refreshSession(),
   });
 }

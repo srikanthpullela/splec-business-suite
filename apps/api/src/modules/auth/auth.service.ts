@@ -260,6 +260,7 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
+        secondaryEmail: user.secondaryEmail,
         firstName: user.firstName,
         lastName: user.lastName,
         avatarUrl: user.avatarUrl,
@@ -285,7 +286,7 @@ export class AuthService {
     };
   }
 
-  async updateProfile(userId: string, input: { firstName: string; lastName: string }) {
+  async updateProfile(userId: string, input: { firstName: string; lastName: string; secondaryEmail?: string | null }) {
     const user = await this.db.prisma.user.update({ where: { id: userId }, data: input });
     return { id: user.id, firstName: user.firstName, lastName: user.lastName };
   }

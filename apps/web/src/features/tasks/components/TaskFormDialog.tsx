@@ -23,6 +23,7 @@ export interface TaskFormDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Pre-selected project (hides the project picker when `lockProject`). */
   projectId?: string;
+  sprintId?: string;
   lockProject?: boolean;
   defaultType?: TaskType;
   defaultStatus?: TaskStatus;
@@ -32,13 +33,14 @@ export interface TaskFormDialogProps {
   onCreated?: (task: TaskDetailDto) => void;
 }
 
-export function TaskFormDialog({ open, onOpenChange, projectId, lockProject, defaultType, defaultStatus, parentId, mode = 'task', onCreated }: TaskFormDialogProps) {
+export function TaskFormDialog({ open, onOpenChange, projectId, sprintId, lockProject, defaultType, defaultStatus, parentId, mode = 'task', onCreated }: TaskFormDialogProps) {
   const create = useCreateTask();
   const projects = useProjectOptions(open && !lockProject);
   const members = useMemberOptions();
   const [labels, setLabels] = useState('');
   const defaults: In = {
     projectId: projectId ?? '',
+    sprintId,
     title: '',
     type: defaultType ?? (mode === 'bug' ? 'BUG' : 'TASK'),
     status: defaultStatus ?? 'TODO',
@@ -62,7 +64,7 @@ export function TaskFormDialog({ open, onOpenChange, projectId, lockProject, def
       setLabels('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, projectId, defaultType, defaultStatus, parentId, mode]);
+  }, [open, projectId, sprintId, defaultType, defaultStatus, parentId, mode]);
 
   const type = watch('type');
   const isBug = type === 'BUG' || type === 'SUPPORT';

@@ -56,6 +56,20 @@ export class MailService {
       this.logger.error(`Failed to send "${msg.subject}" to ${msg.to}: ${(err as Error).message}`);
     }
   }
+
+  /** Outbox consumers need delivery failures to propagate so they can be retried. */
+  async sendRequired(msg: MailMessage): Promise<void> {
+    if (!this.transport) throw new Error('SMTP is not configured');
+    await this.transport.sendMail({
+      from: this.from,
+      to: msg.to,
+      replyTo: msg.replyTo,
+      subject: msg.subject,
+      text: renderText(msg),
+      html: renderHtml(msg),
+      attachments: msg.attachments,
+    });
+  }
 }
 
 function renderText(msg: MailMessage) {

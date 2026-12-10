@@ -128,9 +128,19 @@ export class TasksService {
     return this.db.tenant(async (tx) => {
       const project = await this.access.visibleProject(tx, auth, input.projectId);
       await this.validateRefs(tx, auth, project.id, input, null);
+      let sprint: { id: string; name: string; status: string } | null = null;
+      if (input.sprintId) {
+        if (!auth.permissions.has('sprints.manage')) throw forbidden();
+        await tx.$queryRaw`SELECT id FROM projects WHERE id = ${project.id}::uuid FOR UPDATE`;
+        sprint = await tx.sprint.findFirst({ where: { id: input.sprintId, tenantId, projectId: project.id }, select: { id: true, name: true, status: true } });
+        if (!sprint) throw badRef('Sprint must belong to the same project');
+        if (sprint.status === 'COMPLETED') throw conflict('Tasks cannot be added to a completed sprint', 'SPRINT_COMPLETED');
+        if (input.status === 'DONE') throw conflict('Completed tasks cannot be added to a sprint', 'TASK_DONE');
+      }
       const reporterId = input.reporterId ?? me;
+      const status = sprint?.status === 'ACTIVE' && input.status === 'BACKLOG' ? 'TODO' : input.status;
       const { taskSequence: number } = await tx.project.update({ where: { id: project.id }, data: { taskSequence: { increment: 1 } }, select: { taskSequence: true } });
-      const position = await this.endOfColumn(tx, tenantId, project.id, input.status);
+      const position = await this.endOfColumn(tx, tenantId, project.id, status);
       const task = await tx.task.create({
         data: {
           tenantId,
@@ -139,7 +149,7 @@ export class TasksService {
           title: input.title,
           description: input.description ?? null,
           type: input.type,
-          status: input.status,
+          status,
           priority: input.priority,
           severity: input.severity ?? (input.type === 'BUG' ? 'MAJOR' : null),
           assigneeId: input.assigneeId ?? null,
@@ -147,6 +157,7 @@ export class TasksService {
           parentId: input.parentId ?? null,
           epicId: input.epicId ?? null,
           milestoneId: input.milestoneId ?? null,
+          sprintId: sprint?.id ?? null,
           startDate: toDate(input.startDate),
           dueDate: toDate(input.dueDate),
           estimateHours: input.estimateHours ?? null,
@@ -162,8 +173,12 @@ export class TasksService {
       if (task.assigneeId) await this.access.ensureProjectMember(tx, tenantId, project, task.assigneeId);
       const key = taskKey(project.code, number);
       await this.activity(tx, auth, task.id, 'CREATED', { key, status: task.status });
+      if (sprint) await this.activity(tx, auth, task.id, 'UPDATED', {
+        changes: { sprint: { from: 'Backlog', to: sprint.name } },
+        sprintMove: { fromId: null, toId: sprint.id, reason: 'added' },
+      });
       const base = { taskId: task.id, key, title: task.title, type: task.type, projectId: project.id, projectCode: project.code, actorMembershipId: me };
-      await this.events.publish(tx, 'task.created', { ...base, status: task.status, priority: task.priority, assigneeMembershipId: task.assigneeId, reporterMembershipId: reporterId });
+      await this.events.publish(tx, 'task.created', { ...base, status: task.status, priority: task.priority, assigneeMembershipId: task.assigneeId, reporterMembershipId: reporterId, sprintId: sprint?.id ?? null });
       if (task.assigneeId) await this.events.publish(tx, 'task.assigned', { ...base, assigneeMembershipId: task.assigneeId, previousAssigneeMembershipId: null });
       if (task.status === 'DONE') await this.events.publish(tx, 'task.completed', { ...base, assigneeMembershipId: task.assigneeId });
       return this.detail(tx, auth, task.id);

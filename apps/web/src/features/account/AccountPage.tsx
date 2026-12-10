@@ -69,6 +69,7 @@ function Section({ id, title, description, children }: { id: string; title: stri
 const profileSchema = z.object({
   firstName: z.string().trim().min(1, 'Required').max(80),
   lastName: z.string().trim().min(1, 'Required').max(80),
+  secondaryEmail: z.union([z.literal(''), z.email('Enter a valid email address').max(254)]),
 });
 type ProfileValues = z.infer<typeof profileSchema>;
 
@@ -85,13 +86,13 @@ function ProfileCard() {
     formState: { errors, isDirty },
   } = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
-    defaultValues: { firstName: user.firstName, lastName: user.lastName },
+    defaultValues: { firstName: user.firstName, lastName: user.lastName, secondaryEmail: user.secondaryEmail ?? '' },
   });
 
-  useEffect(() => reset({ firstName: user.firstName, lastName: user.lastName }), [user.firstName, user.lastName, reset]);
+  useEffect(() => reset({ firstName: user.firstName, lastName: user.lastName, secondaryEmail: user.secondaryEmail ?? '' }), [user.firstName, user.lastName, user.secondaryEmail, reset]);
 
   const onSubmit = handleSubmit((values) =>
-    update.mutate(values, {
+    update.mutate({ ...values, secondaryEmail: values.secondaryEmail.trim() || null }, {
       onSuccess: () => toast.success('Profile updated'),
       onError: (err) => {
         if (!applyApiErrors(err, setError)) toast.error("Couldn't update profile", { description: apiErrorMessage(err) });
@@ -124,6 +125,9 @@ function ProfileCard() {
             labelAside={user.emailVerified ? <Badge variant="success" dot>Verified</Badge> : <Badge variant="warning" dot>Not verified</Badge>}
           >
             <Input value={user.email} readOnly disabled />
+          </FormField>
+          <FormField label="Secondary email" error={errors.secondaryEmail?.message} description="Tickets assigned to you when created in a sprint will be sent here. Check the address carefully; it is not verified. Leave blank to turn these emails off.">
+            <Input type="email" autoComplete="email" placeholder="you@example.com" {...register('secondaryEmail', { setValueAs: (value: string) => value.trim() })} />
           </FormField>
           {!user.emailVerified && (
             <Alert

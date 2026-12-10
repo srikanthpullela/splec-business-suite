@@ -41,7 +41,7 @@ describe('portal helpers', () => {
 });
 
 const baseSession: AuthSession = {
-  user: { id: 'u1', email: 'asha@acme.test', firstName: 'Asha', lastName: 'Rao', avatarUrl: null, emailVerified: true, mfaEnabled: false, isPlatformAdmin: false },
+  user: { id: 'u1', email: 'asha@acme.test', secondaryEmail: null, firstName: 'Asha', lastName: 'Rao', avatarUrl: null, emailVerified: true, mfaEnabled: false, isPlatformAdmin: false },
   tenant: { id: 't1', name: 'Elqyra Studio', slug: 'elqyra-studio', status: 'ACTIVE', isDemo: false, logoUrl: null, currency: 'INR', timezone: 'Asia/Kolkata' },
   membership: { id: 'm1', roleId: 'r1', roleKey: 'client', roleName: 'Client', isOwner: false },
   permissions: ['portal.access'],

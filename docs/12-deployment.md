@@ -177,6 +177,12 @@ docker run -p 4000:4000 \
 | `OUTBOX_POLL_MS` | | `2000` | Event dispatcher poll interval (`0` disables) |
 | `SWAGGER_ENABLED` | | `true` | `/api/docs` |
 
+Sprint tickets created with an assignee are emailed to the assignee's optional secondary address
+set in Account settings. The address is not verified; users should check it carefully. Delivery
+uses the outbox and requires `SMTP_URL` and a nonzero `OUTBOX_POLL_MS`; without SMTP the outbox
+retries and eventually marks the event failed. SMTP delivery is at-least-once, so duplicates are
+possible after an interruption.
+
 Free SMTP: Brevo (300 emails/day) or Resend (3,000/month) — both provide SMTP credentials.
 
 ## 4. Security checklist before sharing publicly

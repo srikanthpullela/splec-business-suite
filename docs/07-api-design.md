@@ -95,7 +95,7 @@ Permission column notation (matches `apps/api/src/core/auth/auth.decorators.ts`)
 | POST | `/auth/refresh` | Cookie + `X-Splec-CSRF` | MVP | Rotates refresh token; reuse of a rotated token revokes the family |
 | POST | `/auth/logout` | Cookie + `X-Splec-CSRF` | MVP | Revokes session, clears cookie |
 | GET | `/auth/me` | Auth (no company) | MVP | `AuthSession`: user, tenant, membership, permissions, memberships, subscription |
-| PATCH | `/auth/me` | Auth (no company) | MVP | Update own first/last name |
+| PATCH | `/auth/me` | Auth (no company) | MVP | Update own first/last name and optional `secondaryEmail` (null removes it) |
 | POST | `/auth/switch-tenant` | Auth (no company) | MVP | `{tenantId}` → new access token for that membership |
 | POST | `/auth/forgot-password` | Public | MVP | Always `202` (no account enumeration) |
 | POST | `/auth/reset-password` | Public (token) | MVP | Single-use hashed token; revokes all sessions |
@@ -208,7 +208,7 @@ Permission column notation (matches `apps/api/src/core/auth/auth.decorators.ts`)
 |---|---|---|---|
 | GET | `/tasks` | `tasks.view_all` \| `tasks.view_assigned` | MVP — filters incl. `type` (e.g. `SUPPORT` tickets), `sprintId`, `releaseId`, key search |
 | GET | `/tasks/board` | `tasks.view_all` \| `tasks.view_assigned` | MVP |
-| POST | `/tasks` | `tasks.create` | MVP — number allocated from `projects.task_sequence` |
+| POST | `/tasks` | `tasks.create` | MVP — number allocated from `projects.task_sequence`; optional `sprintId` also requires `sprints.manage` and creates the task in that open sprint |
 | GET | `/tasks/:id` | task view | MVP — `:id` accepts UUID or key |
 | PATCH | `/tasks/:id` | `tasks.update` | MVP — incl. `clientVisible` |
 | DELETE | `/tasks/:id` | `tasks.delete` | MVP (soft) |

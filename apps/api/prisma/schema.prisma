@@ -389,6 +389,7 @@ model Tenant {
 model User {
   id               String       @id @default(uuid(7)) @db.Uuid
   email            String       @unique
+  secondaryEmail   String?      @map("secondary_email")
   passwordHash     String?      @map("password_hash")
   firstName        String       @map("first_name")
   lastName         String       @map("last_name")
@@ -1264,6 +1265,7 @@ model OutboxEvent {
   attempts    Int          @default(0)
   availableAt DateTime     @default(now()) @map("available_at") @db.Timestamptz(3)
   processedAt DateTime?    @map("processed_at") @db.Timestamptz(3)
+  taskEmailSentAt DateTime? @map("task_email_sent_at") @db.Timestamptz(3)
   lastError   String?      @map("last_error")
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 

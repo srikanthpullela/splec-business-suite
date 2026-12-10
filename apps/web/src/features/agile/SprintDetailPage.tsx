@@ -38,6 +38,7 @@ import { apiErrorMessage, isApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn, formatDateTime, pluralize } from '@/lib/utils';
 import { TaskDrawer, useTaskDrawer } from '@/features/tasks/components/TaskDrawer';
+import { TaskFormDialog } from '@/features/tasks/components/TaskFormDialog';
 import { MemberCell, TaskStatusBadge, TaskTypeIcon } from '@/features/tasks/components/meta';
 import {
   useAgileTaskSync,
@@ -102,7 +103,7 @@ function SprintDetail({ sprint }: { sprint: SprintDetailDto }) {
   const [sp, setSp] = useSearchParams();
   const velocity = useVelocity(sprint.projectId, 6);
   const del = useDeleteSprint();
-  const [dialog, setDialog] = useState<'edit' | 'start' | 'complete' | 'delete' | 'add' | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'start' | 'complete' | 'delete' | 'add' | 'create' | null>(null);
   const close = (o: boolean) => !o && setDialog(null);
 
   const tab: Tab = (TABS as readonly string[]).includes(sp.get('tab') ?? '')
@@ -184,6 +185,11 @@ function SprintDetail({ sprint }: { sprint: SprintDetailDto }) {
               {sprint.status !== 'COMPLETED' && (
                 <Button variant="outline" onClick={() => setDialog('add')}>
                   <Plus /> Add tasks
+                </Button>
+              )}
+              {sprint.status !== 'COMPLETED' && can('tasks.create') && (
+                <Button variant="outline" onClick={() => setDialog('create')}>
+                  <Plus /> Create task
                 </Button>
               )}
               <DropdownMenu>
@@ -320,6 +326,9 @@ function SprintDetail({ sprint }: { sprint: SprintDetailDto }) {
       )}
       {sprint.status !== 'COMPLETED' && (
         <AddSprintTasksDialog open={dialog === 'add'} onOpenChange={close} sprint={sprint} />
+      )}
+      {sprint.status !== 'COMPLETED' && (
+        <TaskFormDialog open={dialog === 'create'} onOpenChange={close} projectId={sprint.projectId} sprintId={sprint.id} lockProject />
       )}
       <ConfirmDialog
         open={dialog === 'delete'}

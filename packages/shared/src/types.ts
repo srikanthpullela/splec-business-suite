@@ -23,6 +23,7 @@ export interface ApiErrorBody {
 export interface SessionUser {
   id: string;
   email: string;
+  secondaryEmail: string | null;
   firstName: string;
   lastName: string;
   avatarUrl: string | null;

@@ -12,6 +12,7 @@ const session: AuthSession = {
   user: {
     id: 'u1',
     email: 'asha@acme.test',
+    secondaryEmail: null,
     firstName: 'Asha',
     lastName: 'Rao',
     avatarUrl: null,
@@ -146,5 +147,77 @@ describe('app shell (smoke)', () => {
     );
     await renderAt('/settings/roles');
     await waitFor(() => text().includes("You don't have access to this page"));
+  });
+
+  it('saves and clears the optional secondary email in account settings', async () => {
+    let secondaryEmail: string | null = null;
+    const saved: (string | null)[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/auth/refresh')) return json(200, { accessToken: 'tok', expiresIn: 900 });
+        if (url.endsWith('/auth/me') && init?.method === 'PATCH') {
+          secondaryEmail = JSON.parse(String(init.body)).secondaryEmail;
+          saved.push(secondaryEmail);
+          return json(200, {});
+        }
+        if (url.endsWith('/auth/me')) return json(200, { ...session, user: { ...session.user, secondaryEmail } });
+        return json(404, { statusCode: 404, error: 'Not Found', message: 'Not found' });
+      }),
+    );
+    await renderAt('/account');
+    const field = await waitFor(() => document.querySelector<HTMLInputElement>('input[name="secondaryEmail"]'));
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    const submit = async (value: string) => {
+      await act(async () => {
+        setValue.call(field, value);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => field.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    };
+    await submit('personal@example.com');
+    await waitFor(() => saved.length === 1);
+    expect(saved[0]).toBe('personal@example.com');
+    await submit('');
+    await waitFor(() => saved.length === 2);
+    expect(saved[1]).toBeNull();
+  });
+
+  it('creates a ticket directly in the current sprint', async () => {
+    const sprintId = '9d2a1660-d22a-4a43-92a1-07a54457389b';
+    const projectId = '413e9dfa-516f-4bbd-98d9-68602848251e';
+    const sprint = {
+      id: sprintId, projectId, project: { id: projectId, code: 'EML', name: 'Email Project' },
+      name: 'Sprint Alpha', status: 'PLANNED', goal: null, startDate: null, endDate: null,
+      completedAt: null, committedPoints: null, daysLeft: null, hiddenTaskCount: 0, summary: null,
+      stats: { totalTasks: 0, doneTasks: 0, totalPoints: 0, donePoints: 0, unestimatedTasks: 0 }, columns: [],
+    };
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/auth/refresh')) return json(200, { accessToken: 'tok', expiresIn: 900 });
+        if (url.endsWith('/auth/me')) return json(200, { ...session, permissions: ['tasks.view_all', 'sprints.manage', 'tasks.create'] });
+        if (url.endsWith(`/sprints/${sprintId}`)) return json(200, sprint);
+        if (url.endsWith('/tasks') && init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)));
+          return json(201, { id: 'ticket', key: 'EML-1', title: 'Build checkout' });
+        }
+        return json(404, { statusCode: 404, error: 'Not Found', message: 'Not found' });
+      }),
+    );
+    await renderAt(`/sprints/${sprintId}`);
+    const button = await waitFor(() => [...document.querySelectorAll('button')].find((b) => b.textContent?.includes('Create task')));
+    await act(async () => button.click());
+    const title = await waitFor(() => document.querySelector<HTMLInputElement>('input[name="title"]'));
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title, 'Build checkout');
+      title.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => title.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    await waitFor(() => bodies.length === 1);
+    expect(bodies[0]).toMatchObject({ title: 'Build checkout', projectId, sprintId });
   });
 });

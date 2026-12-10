@@ -169,6 +169,7 @@ export const createTaskSchema = z
   .object({
     ...taskFields,
     projectId: z.uuid(),
+    sprintId: z.uuid().optional(),
     type: taskFields.type.default('TASK'),
     status: taskFields.status.default('TODO'),
     priority: taskFields.priority.default('MEDIUM'),

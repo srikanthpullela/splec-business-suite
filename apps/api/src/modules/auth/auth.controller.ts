@@ -26,6 +26,7 @@ import { AuthService } from './auth.service';
 const updateProfileSchema = z.object({
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
+  secondaryEmail: z.string().trim().pipe(z.email().max(254)).nullable().optional(),
 });
 
 const AUTH_LIMIT = { default: { limit: 10, ttl: 60_000 } };
