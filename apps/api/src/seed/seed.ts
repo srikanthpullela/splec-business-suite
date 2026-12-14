@@ -17,6 +17,7 @@
  */
 import 'reflect-metadata';
 
+import { Logger, type LogLevel } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -59,8 +60,23 @@ export async function runSeed() {
   }
 }
 
+const DEFAULT_LOG_LEVELS: LogLevel[] = ['log', 'error', 'warn', 'debug', 'verbose', 'fatal'];
+
+/**
+ * Nest applies the `logger` option process-wide and never restores it, so without the reset below a
+ * server running in this process (start-prod) would silently drop every info-level log (such as
+ * "SMTP accepted sprint ticket email") once the seed had run.
+ */
+async function createQuietContext() {
+  try {
+    return await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  } finally {
+    Logger.overrideLogger(DEFAULT_LOG_LEVELS);
+  }
+}
+
 async function seed() {
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  const app = await createQuietContext();
   const db = app.get(Db);
   const passwords = app.get(PasswordService);
   const companies = app.get(CompaniesService);

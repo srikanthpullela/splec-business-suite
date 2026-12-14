@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PasswordChecklist } from '@/features/auth/components/PasswordChecklist';
 import { PasswordInput } from '@/features/auth/components/PasswordInput';
 import { useResendVerification } from '@/features/auth/api';
-import { useChangePassword, useDisableMfa, useEnableMfa, useMfaSetup, useUpdateProfile } from './api';
+import { useChangePassword, useDisableMfa, useEnableMfa, useMfaSetup, useSendSecondaryEmailTest, useUpdateProfile } from './api';
 
 export default function AccountPage() {
   const { hash } = useLocation();
@@ -78,12 +78,13 @@ function ProfileCard() {
   const { user } = session;
   const update = useUpdateProfile();
   const resend = useResendVerification();
+  const sendTest = useSendSecondaryEmailTest();
   const {
     register,
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, dirtyFields },
   } = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: { firstName: user.firstName, lastName: user.lastName, secondaryEmail: user.secondaryEmail ?? '' },
@@ -126,7 +127,30 @@ function ProfileCard() {
           >
             <Input value={user.email} readOnly disabled />
           </FormField>
-          <FormField label="Secondary email" error={errors.secondaryEmail?.message} description="Tickets assigned to you when created in a sprint will be sent here. Check the address carefully; it is not verified. Leave blank to turn these emails off.">
+          <FormField
+            label="Secondary email"
+            error={errors.secondaryEmail?.message}
+            description="Tickets assigned to you when created in a sprint will be sent here. Check the address carefully; it is not verified. Leave blank to turn these emails off."
+            labelAside={
+              user.secondaryEmail ? (
+                <Button
+                  size="sm"
+                  variant="link"
+                  loading={sendTest.isPending}
+                  disabled={!!dirtyFields.secondaryEmail}
+                  title={dirtyFields.secondaryEmail ? 'Save your changes first' : undefined}
+                  onClick={() =>
+                    sendTest.mutate(undefined, {
+                      onSuccess: ({ sentTo }) => toast.success('Test email sent', { description: `Check ${sentTo}, including spam.` }),
+                      onError: (err) => toast.error("Couldn't send the test email", { description: apiErrorMessage(err) }),
+                    })
+                  }
+                >
+                  Send test email
+                </Button>
+              ) : undefined
+            }
+          >
             <Input type="email" autoComplete="email" placeholder="you@example.com" {...register('secondaryEmail', { setValueAs: (value: string) => value.trim() })} />
           </FormField>
           {!user.emailVerified && (

@@ -13,6 +13,37 @@ export interface MailMessage {
   replyTo?: string;
 }
 
+// nodemailer waits up to 2 minutes to connect by default, so a blocked SMTP port (Render's free plan
+// blocks 25, 465 and 587) would stall every delivery attempt. Explicit `?connectionTimeout=…` etc. in
+// `SMTP_URL` still win.
+const SMTP_TIMEOUTS_MS = { connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000 };
+
+function withSmtpTimeouts(smtpUrl: string): string {
+  const queryAt = smtpUrl.indexOf('?');
+  const given = new URLSearchParams(queryAt === -1 ? '' : smtpUrl.slice(queryAt + 1));
+  const missing = Object.entries(SMTP_TIMEOUTS_MS).filter(([key]) => !given.has(key));
+  if (!missing.length) return smtpUrl;
+  return `${smtpUrl}${queryAt === -1 ? '?' : '&'}${missing.map(([key, ms]) => `${key}=${ms}`).join('&')}`;
+}
+
+/** A short, credential-free reason for a failed SMTP delivery. Safe to show to the person who triggered it. */
+export function describeMailError(err: unknown): string {
+  const { code, response } = (err ?? {}) as { code?: unknown; response?: unknown };
+  const reply = typeof response === 'string' ? response.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+  switch (code) {
+    case 'EAUTH':
+      return `The mail server rejected the SMTP login${reply ? `: ${reply}` : '.'}`;
+    case 'ETIMEDOUT':
+      return "The mail server didn't respond in time. Check its host and port; some hosts block outgoing SMTP ports.";
+    case 'ESOCKET':
+    case 'ECONNECTION':
+    case 'EDNS':
+      return "Couldn't connect to the mail server. Check its host and port, and whether it expects smtp:// or smtps://.";
+    default:
+      return reply ? `The mail server refused the message: ${reply}` : "The mail server couldn't deliver the message.";
+  }
+}
+
 /**
  * Sends transactional email over SMTP when `SMTP_URL` is configured. Without SMTP
  * (local dev / free demo), emails are written to the server log instead so links
@@ -27,7 +58,7 @@ export class MailService {
   constructor() {
     const env = loadEnv();
     this.from = env.MAIL_FROM;
-    this.transport = env.SMTP_URL ? nodemailer.createTransport(env.SMTP_URL) : null;
+    this.transport = env.SMTP_URL ? nodemailer.createTransport(withSmtpTimeouts(env.SMTP_URL)) : null;
   }
 
   get enabled() {

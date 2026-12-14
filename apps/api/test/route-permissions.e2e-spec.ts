@@ -16,6 +16,7 @@ const MEMBER_LEVEL_ALLOWLIST = new Set<string>([
   'PATCH /auth/me',
   'POST /auth/switch-tenant',
   'POST /auth/resend-verification',
+  'POST /auth/secondary-email/test',
   'POST /auth/change-password',
   'POST /auth/mfa/setup',
   'POST /auth/mfa/enable',

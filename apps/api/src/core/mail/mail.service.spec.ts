@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { loadEnv, type AppEnv } from '../config/env';
-import { MailService } from './mail.service';
+import { describeMailError, MailService } from './mail.service';
 
 jest.mock('nodemailer', () => ({ __esModule: true, default: { createTransport: jest.fn() } }));
 jest.mock('../config/env', () => ({ loadEnv: jest.fn() }));
@@ -36,5 +36,36 @@ describe('MailService required delivery', () => {
   it('does not claim delivery when SMTP is not configured', async () => {
     jest.mocked(loadEnv).mockReturnValue({ ...config, SMTP_URL: '' });
     await expect(new MailService().sendRequired(message)).rejects.toThrow('SMTP is not configured');
+  });
+
+  it.each([
+    ['smtp://login:key@host:2525', 'smtp://login:key@host:2525?connectionTimeout=15000&greetingTimeout=15000&socketTimeout=30000'],
+    ['smtp://host?pool=true', 'smtp://host?pool=true&connectionTimeout=15000&greetingTimeout=15000&socketTimeout=30000'],
+    ['smtp://host?connectionTimeout=500', 'smtp://host?connectionTimeout=500&greetingTimeout=15000&socketTimeout=30000'],
+  ])('adds default SMTP timeouts without changing %s', (smtpUrl, expected) => {
+    jest.mocked(loadEnv).mockReturnValue({ ...config, SMTP_URL: smtpUrl });
+    new MailService();
+    expect(nodemailer.createTransport).toHaveBeenCalledWith(expected);
+  });
+});
+
+describe('describeMailError', () => {
+  it.each([
+    [{ code: 'EAUTH', response: '535 5.7.8  Authentication\nfailed' }, 'The mail server rejected the SMTP login: 535 5.7.8 Authentication failed'],
+    [{ code: 'EENVELOPE', response: '550 Sender is not verified' }, 'The mail server refused the message: 550 Sender is not verified'],
+    [{ code: 'ETIMEDOUT' }, "The mail server didn't respond in time. Check its host and port; some hosts block outgoing SMTP ports."],
+    [{ code: 'ESOCKET' }, "Couldn't connect to the mail server. Check its host and port, and whether it expects smtp:// or smtps://."],
+    [new Error('anything else'), "The mail server couldn't deliver the message."],
+  ])('explains %j', (err, expected) => {
+    expect(describeMailError(err)).toBe(expected);
+  });
+
+  it('never echoes the raw error message, which can carry connection details', () => {
+    const err = Object.assign(new Error('connect ECONNREFUSED login:key@10.0.0.1:2525'), { code: 'ESOCKET' });
+    expect(describeMailError(err)).not.toMatch(/login|key|10\.0\.0\.1/);
+  });
+
+  it('caps how much of the server reply it repeats', () => {
+    expect(describeMailError({ code: 'EAUTH', response: 'x'.repeat(500) }).length).toBeLessThan(260);
   });
 });

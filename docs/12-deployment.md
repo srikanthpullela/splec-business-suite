@@ -166,8 +166,8 @@ docker run -p 4000:4000 \
 | `APP_URL` | prod | `RENDER_EXTERNAL_URL` or `http://localhost:5173` | Public URL used in email links |
 | `CORS_ORIGINS` | prod | `RENDER_EXTERNAL_URL` | Comma-separated allowed origins (same-origin deploys don't need more) |
 | `PORT` | | `4000` | HTTP port |
-| `SMTP_URL` | | empty | e.g. `smtps://user:pass@smtp-relay.brevo.com:465`. Without it, emails (verification, reset, invites) are written to the server log; admins can still copy invite links in the UI. |
-| `MAIL_FROM` | | `Elqyra <no-reply@elqyra.com>` | Sender |
+| `SMTP_URL` | | empty | e.g. `smtp://user:pass@smtp-relay.brevo.com:2525`. Use `smtp://` (STARTTLS) for ports 2525/587 and `smtps://` only for implicit-TLS port 465. Render's free plan blocks 25, 465 and 587, so use 2525 there. Connections give up after 15 s (override with `?connectionTimeout=…`). Without it, emails (verification, reset, invites) are written to the server log; admins can still copy invite links in the UI. |
+| `MAIL_FROM` | | `Elqyra <no-reply@elqyra.com>` | Sender. Providers such as Brevo reject mail from an address or domain they have not verified, so set this to a verified sender. |
 | `SEED_ON_START` | | `false` | Run the idempotent seed at boot |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | | `admin@elqyra.com` / generated | Platform Super Admin (owner of the "Elqyra" company). The password is only used when the seed creates the admin. If no user has this email but a platform admin exists, the seed uses that admin and creates no second admin or company. |
 | `SEED_DEMO_DATA` / `SEED_DEMO_PASSWORD` | | `true` / `ElqyraDemo@2026` | Demo company "Nimbus Digital (Demo)" + demo users (`render.yaml` sets `false`) |
@@ -182,6 +182,13 @@ set in Account settings. The address is not verified; users should check it care
 uses the outbox and requires `SMTP_URL` and a nonzero `OUTBOX_POLL_MS`; without SMTP the outbox
 retries and eventually marks the event failed. SMTP delivery is at-least-once, so duplicates are
 possible after an interruption.
+
+To check that email works, save a secondary address in Account settings and choose **Send test
+email**. It sends a real message and, when delivery fails, reports the mail server's reason (login
+rejected, sender not verified, host unreachable or blocked). A ticket email is only sent when the
+ticket is *created* in a sprint with an assignee whose own secondary address is saved. In the server
+log, search for `SprintTaskEmail` (the email was sent, or why it was skipped), `EventBus` (a failed
+attempt; it is retried with backoff for about 20 minutes) and `Mail`.
 
 Free SMTP: Brevo (300 emails/day) or Resend (3,000/month) — both provide SMTP credentials.
 

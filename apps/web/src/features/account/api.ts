@@ -24,6 +24,11 @@ export function useChangePassword() {
   });
 }
 
+/** POST /auth/secondary-email/test — sends a test message to the caller's saved secondary email. */
+export function useSendSecondaryEmailTest() {
+  return useMutation({ mutationFn: () => api.post<{ sentTo: string }>('/auth/secondary-email/test') });
+}
+
 export function useMfaSetup() {
   return useMutation({ mutationFn: () => api.post<MfaSetupResponse>('/auth/mfa/setup') });
 }

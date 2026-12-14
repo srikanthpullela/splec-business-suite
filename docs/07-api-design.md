@@ -96,6 +96,7 @@ Permission column notation (matches `apps/api/src/core/auth/auth.decorators.ts`)
 | POST | `/auth/logout` | Cookie + `X-Splec-CSRF` | MVP | Revokes session, clears cookie |
 | GET | `/auth/me` | Auth (no company) | MVP | `AuthSession`: user, tenant, membership, permissions, memberships, subscription |
 | PATCH | `/auth/me` | Auth (no company) | MVP | Update own first/last name and optional `secondaryEmail` (null removes it) |
+| POST | `/auth/secondary-email/test` | Auth (no company) | MVP | Sends a test message to the caller's saved secondary email (5 per 10 min). `400 NO_SECONDARY_EMAIL` when none is saved; `424` `EMAIL_NOT_CONFIGURED` / `EMAIL_DELIVERY_FAILED` (with a credential-free reason) when SMTP is off or fails |
 | POST | `/auth/switch-tenant` | Auth (no company) | MVP | `{tenantId}` → new access token for that membership |
 | POST | `/auth/forgot-password` | Public | MVP | Always `202` (no account enumeration) |
 | POST | `/auth/reset-password` | Public (token) | MVP | Single-use hashed token; revokes all sessions |

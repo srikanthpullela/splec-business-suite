@@ -142,6 +142,15 @@ export class AuthController {
   }
 
   @AllowNoTenant()
+  @Throttle({ default: { limit: 5, ttl: 600_000 } })
+  @Post('secondary-email/test')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Send a test message to your saved secondary email' })
+  sendSecondaryEmailTest(@Auth() auth: AuthContext) {
+    return this.auth.sendSecondaryEmailTest(auth.userId);
+  }
+
+  @AllowNoTenant()
   @Post('switch-tenant')
   @HttpCode(200)
   @ApiZodBody(switchTenantSchema)

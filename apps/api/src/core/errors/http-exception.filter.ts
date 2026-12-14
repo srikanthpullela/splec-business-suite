@@ -14,6 +14,7 @@ const STATUS_TEXT: Record<number, string> = {
   413: 'Payload Too Large',
   422: 'Unprocessable Entity',
   423: 'Locked',
+  424: 'Failed Dependency',
   429: 'Too Many Requests',
   500: 'Internal Server Error',
 };

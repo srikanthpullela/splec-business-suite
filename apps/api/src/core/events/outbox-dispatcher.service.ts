@@ -35,8 +35,10 @@ export class OutboxDispatcher implements OnApplicationBootstrap, OnModuleDestroy
 
   onApplicationBootstrap() {
     const interval = loadEnv().OUTBOX_POLL_MS;
-    if (interval > 0) this.timer = setInterval(() => void this.tick(), interval);
-    else this.logger.warn('Outbox polling is disabled; events will not be dispatched automatically');
+    if (interval > 0) {
+      this.timer = setInterval(() => void this.tick(), interval);
+      this.logger.log(`Outbox polling every ${interval} ms`);
+    } else this.logger.log('Outbox polling is disabled; events will not be dispatched automatically');
   }
 
   onModuleDestroy() {

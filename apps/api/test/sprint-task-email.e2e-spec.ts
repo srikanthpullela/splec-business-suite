@@ -99,4 +99,27 @@ describe('Sprint ticket email (e2e)', () => {
     await owner.as('post', '/api/v1/tasks').send({ projectId: otherProject, sprintId, title: 'Wrong project' }).expect(400);
     await owner.as('post', '/api/v1/tasks').send({ projectId, sprintId, status: 'DONE', title: 'Already done' }).expect(409);
   });
+
+  it('sends a test message to the saved address and explains why delivery failed', async () => {
+    send.mockClear();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const test = () => assignee.as('post', '/api/v1/auth/secondary-email/test');
+    expect((await test().expect(400)).body.code).toBe('NO_SECONDARY_EMAIL');
+
+    await assignee.as('patch', '/api/v1/auth/me').send({ firstName: 'Alex', lastName: 'Employee', secondaryEmail: 'alex.personal@example.com' }).expect(200);
+    expect((await test().expect(424)).body.code).toBe('EMAIL_NOT_CONFIGURED');
+
+    const enabled = jest.spyOn(app.get(MailService), 'enabled', 'get').mockReturnValue(true);
+    expect((await test().expect(200)).body).toEqual({ sentTo: 'alex.personal@example.com' });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: 'alex.personal@example.com' }));
+
+    send.mockRejectedValueOnce(Object.assign(new Error('Invalid login: 535 5.7.8 Authentication failed'), { code: 'EAUTH', response: '535 5.7.8 Authentication failed' }));
+    const failed = (await test().expect(424)).body;
+    expect(failed.code).toBe('EMAIL_DELIVERY_FAILED');
+    expect(failed.message).toContain('rejected the SMTP login');
+    expect(failed.message).toContain('535 5.7.8 Authentication failed');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('EAUTH'));
+    enabled.mockRestore();
+    warn.mockRestore();
+  });
 });

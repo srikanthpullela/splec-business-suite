@@ -184,6 +184,39 @@ describe('app shell (smoke)', () => {
     expect(saved[1]).toBeNull();
   });
 
+  it('offers a test email for a saved secondary address and shows why delivery failed', async () => {
+    const tests: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/auth/refresh')) return json(200, { accessToken: 'tok', expiresIn: 900 });
+        if (url.endsWith('/auth/secondary-email/test') && init?.method === 'POST') {
+          tests.push(url);
+          return json(424, {
+            statusCode: 424, error: 'Failed Dependency', code: 'EMAIL_DELIVERY_FAILED',
+            message: 'The mail server rejected the SMTP login: 535 Authentication failed',
+          });
+        }
+        if (url.endsWith('/auth/me')) return json(200, { ...session, user: { ...session.user, secondaryEmail: 'personal@example.com' } });
+        return json(404, { statusCode: 404, error: 'Not Found', message: 'Not found' });
+      }),
+    );
+    await renderAt('/account');
+    const button = await waitFor(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Send test email'));
+    expect(button.disabled).toBe(false);
+    await act(async () => button.click());
+    await waitFor(() => text().includes('535 Authentication failed'));
+    expect(tests).toHaveLength(1);
+
+    const field = document.querySelector<HTMLInputElement>('input[name="secondaryEmail"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'other@example.com');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await waitFor(() => button.disabled);
+  });
+
   it('creates a ticket directly in the current sprint', async () => {
     const sprintId = '9d2a1660-d22a-4a43-92a1-07a54457389b';
     const projectId = '413e9dfa-516f-4bbd-98d9-68602848251e';

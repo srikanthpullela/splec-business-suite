@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
 import type {
@@ -19,7 +19,7 @@ import { loadEnv } from '../../core/config/env';
 import type { AuthContext } from '../../core/context/request-context';
 import { CryptoService } from '../../core/crypto/crypto.service';
 import { Db } from '../../core/db/db.service';
-import { MailService } from '../../core/mail/mail.service';
+import { describeMailError, MailService } from '../../core/mail/mail.service';
 import { CompaniesService } from '../companies/companies.service';
 
 authenticator.options = { window: 1 };
@@ -34,6 +34,7 @@ export interface IssuedSession extends TokenResponse {
 @Injectable()
 export class AuthService {
   private readonly env = loadEnv();
+  private readonly logger = new Logger('Auth');
 
   constructor(
     private readonly db: Db,
@@ -289,6 +290,32 @@ export class AuthService {
   async updateProfile(userId: string, input: { firstName: string; lastName: string; secondaryEmail?: string | null }) {
     const user = await this.db.prisma.user.update({ where: { id: userId }, data: input });
     return { id: user.id, firstName: user.firstName, lastName: user.lastName };
+  }
+
+  /** Lets a user confirm that mail reaches their saved secondary address, and why not when it does not. */
+  async sendSecondaryEmailTest(userId: string) {
+    const user = await this.db.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { firstName: true, secondaryEmail: true } });
+    if (!user.secondaryEmail) {
+      throw new BadRequestException({ message: 'Save a secondary email first, then send a test.', code: 'NO_SECONDARY_EMAIL' });
+    }
+    if (!this.mail.enabled) {
+      throw new HttpException(
+        { message: 'Email sending is not set up on this server (SMTP is not configured).', code: 'EMAIL_NOT_CONFIGURED' },
+        HttpStatus.FAILED_DEPENDENCY,
+      );
+    }
+    try {
+      await this.mail.sendRequired({
+        to: user.secondaryEmail,
+        subject: 'Test email from Elqyra',
+        text: `Hi ${user.firstName},\n\nThis is a test message. If you can read it, tickets assigned to you in a sprint will reach this address.`,
+      });
+    } catch (err) {
+      const { code, message } = err as { code?: string; message?: string };
+      this.logger.warn(`Secondary email test failed (${code ?? 'no code'}): ${message}`);
+      throw new HttpException({ message: describeMailError(err), code: 'EMAIL_DELIVERY_FAILED' }, HttpStatus.FAILED_DEPENDENCY);
+    }
+    return { sentTo: user.secondaryEmail };
   }
 
   async switchTenant(auth: AuthContext, tenantId: string): Promise<TokenResponse> {
