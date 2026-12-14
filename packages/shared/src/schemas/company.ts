@@ -88,6 +88,7 @@ export const updateCompanyProfileSchema = z
     invoiceNextNumber: z.coerce.number().int().min(1).max(99_999_999),
     quotePrefix: prefixSchema,
     brandColor: optional(hexColorSchema),
+    weeklyDirectorEmailEnabled: z.boolean(),
   })
   .partial()
   .superRefine(checkGstConsistency);
@@ -123,6 +124,7 @@ export interface CompanyProfileDto {
   invoiceNextNumber: number;
   quotePrefix: string;
   brandColor: string | null;
+  weeklyDirectorEmailEnabled: boolean;
   updatedAt: string;
 }
 

@@ -177,6 +177,14 @@ docker run -p 4000:4000 \
 | `REGISTRATION_ENABLED` | | `true` | Self-service company sign-up |
 | `ACCESS_TOKEN_TTL_SECONDS` / `REFRESH_TOKEN_TTL_DAYS` | | `900` / `30` | Session lifetimes |
 | `OUTBOX_POLL_MS` | | `2000` | Event dispatcher poll interval (`0` disables) |
+
+Company owners and administrators can enable the weekly director summary in **Company settings → Profile**.
+It is off by default and runs Monday at 09:00 Asia/Kolkata, with catch-up on the next service wake-up.
+The repository's `Wake weekly digest` GitHub Actions schedule wakes the Render free service on Mondays;
+GitHub Actions must be enabled and scheduled jobs can run late. Immediate director alerts are independent
+of this toggle. Alerts and summaries use a member's secondary email when set, otherwise their primary
+email, and omit information the member's role cannot view. Successful SMTP acceptance is not a delivery
+guarantee; inspect Brevo's Transactional logs for rejected or blocked messages.
 | `SWAGGER_ENABLED` | | `true` | `/api/docs` |
 
 Tickets are emailed to the optional secondary address set in Account settings of the person

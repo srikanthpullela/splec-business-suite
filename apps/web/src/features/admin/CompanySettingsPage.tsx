@@ -77,6 +77,7 @@ function toFormValues(p: CompanyProfileDto): In {
     invoiceNextNumber: p.invoiceNextNumber,
     quotePrefix: p.quotePrefix,
     brandColor: p.brandColor ?? '',
+    weeklyDirectorEmailEnabled: p.weeklyDirectorEmailEnabled,
   };
 }
 
@@ -97,7 +98,7 @@ const FIELD_TAB: Record<string, Tab> = {
 
 export default function CompanySettingsPage() {
   const q = useCompanyProfile();
-  const { can } = useAuth();
+  const { can, session } = useAuth();
   const [sp, setSp] = useSearchParams();
   const tab = (TABS as readonly string[]).includes(sp.get('tab') ?? '') ? (sp.get('tab') as Tab) : 'profile';
   const setTab = (t: string) => setSp(() => (t === 'profile' ? new URLSearchParams() : new URLSearchParams({ tab: t })), { replace: true });
@@ -123,7 +124,7 @@ export default function CompanySettingsPage() {
       ) : q.error || !q.data ? (
         <ErrorState error={q.error} onRetry={q.refetch} />
       ) : (
-        <SettingsForm profile={q.data} tab={tab} setTab={setTab} canManage={canManage} canManageBranches={can('departments.manage')} />
+        <SettingsForm profile={q.data} tab={tab} setTab={setTab} canManage={canManage} canManageBranches={can('departments.manage')} canManageDirectorEmail={!!session?.membership && (session.membership.isOwner || ['owner', 'admin'].includes(session.membership.roleKey))} />
       )}
     </>
   );
@@ -135,12 +136,14 @@ function SettingsForm({
   setTab,
   canManage,
   canManageBranches,
+  canManageDirectorEmail,
 }: {
   profile: CompanyProfileDto;
   tab: Tab;
   setTab: (t: string) => void;
   canManage: boolean;
   canManageBranches: boolean;
+  canManageDirectorEmail: boolean;
 }) {
   const { refreshSession } = useAuth();
   const update = useUpdateCompanyProfile();
@@ -171,7 +174,7 @@ function SettingsForm({
   const onSubmit = handleSubmit(
     (values) =>
       update
-        .mutateAsync(values)
+        .mutateAsync(canManageDirectorEmail ? values : (({ weeklyDirectorEmailEnabled: _enabled, ...rest }) => rest)(values))
         .then(async (saved) => {
           toast.success('Company settings saved');
           if (saved.displayName !== profile.displayName || saved.logoUrl !== profile.logoUrl || saved.currency !== profile.currency || saved.timezone !== profile.timezone) {
@@ -203,6 +206,18 @@ function SettingsForm({
         <fieldset disabled={!canManage || isSubmitting} className="min-w-0">
           <TabsContent value="profile" forceMount hidden={tab !== 'profile'}>
             <ProfileSection register={register} errors={errors} />
+            {canManageDirectorEmail && <Card className="mt-6">
+              <CardHeader>
+                <CardTitle>Director email summary</CardTitle>
+                <CardDescription>Send owners and administrators a weekly summary on Mondays at 9:00 AM India time. Immediate alerts remain enabled.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" {...register('weeklyDirectorEmailEnabled')} />
+                  Enable weekly director summary
+                </label>
+              </CardContent>
+            </Card>}
           </TabsContent>
           <TabsContent value="tax" forceMount hidden={tab !== 'tax'}>
             <TaxSection register={register} errors={errors} gstin={typeof gstin === 'string' ? gstin : ''} nextNumber={watch('invoiceNextNumber')} prefix={watch('invoicePrefix')} />

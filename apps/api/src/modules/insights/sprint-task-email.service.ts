@@ -145,6 +145,7 @@ export class SprintTaskEmail implements OnModuleInit {
         ...(task.description ? [`Description:\n${task.description}`] : []),
       ].join('\n\n'),
       action: { label: 'View ticket', url: `${loadEnv().APP_URL.replace(/\/$/, '')}/tasks?task=${task.id}` },
+      taskStatus: { status: task.status, label: enumText(task.status) },
     });
     await this.db.tenant(
       (tx) => tx.outboxEvent.update({ where: { id: event.id }, data: { taskEmailSentAt: new Date() } }),

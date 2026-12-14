@@ -152,6 +152,18 @@ export async function promoteBacklogTasks(
       assigneeMembershipId: t.assigneeId,
       reporterMembershipId: t.reporterId,
     });
+    await events.publish(tx, 'task.updated', {
+      taskId: t.id,
+      key: taskKey(t.project.code, t.number),
+      title: t.title,
+      type: t.type,
+      projectId,
+      projectCode: t.project.code,
+      actorMembershipId: auth.membershipId,
+      assigneeMembershipId: t.assigneeId,
+      reporterMembershipId: t.reporterId,
+      changes: { status: { from: 'BACKLOG', to: 'TODO' } },
+    });
   }
   return backlog.length;
 }

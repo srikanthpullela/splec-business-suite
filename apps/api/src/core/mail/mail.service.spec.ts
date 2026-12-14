@@ -29,9 +29,33 @@ describe('MailService required delivery', () => {
     const mail = new MailService();
     sendMail.mockResolvedValueOnce({ envelope: { from: 'mail@example.com', to: ['personal@example.com'] }, messageId: 'message', accepted: ['personal@example.com'], rejected: [], pending: [], response: '250 OK' });
     await mail.sendRequired(message);
-    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ ...message, from: 'Elqyra <mail@example.com>' }));
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: message.to, subject: message.subject, from: 'Elqyra <mail@example.com>', text: expect.stringContaining(message.text) }));
     sendMail.mockRejectedValueOnce(new Error('SMTP down'));
     await expect(mail.sendRequired(message)).rejects.toThrow('SMTP down');
+  });
+
+  it('renders task status and clickable task and website links in both formats', async () => {
+    sendMail.mockResolvedValueOnce({ envelope: { from: 'mail@example.com', to: ['personal@example.com'] }, messageId: 'message', accepted: ['personal@example.com'], rejected: [], pending: [], response: '250 OK' });
+    await new MailService().sendRequired({
+      ...message,
+      action: { label: 'View ticket', url: 'https://app.example.com/tasks?task=123' },
+      taskStatus: { status: 'IN_PROGRESS', label: 'In progress' },
+    });
+    const sent = sendMail.mock.calls[0][0] as { html: string; text: string };
+    expect(sent.html).toContain('Status: In progress');
+    expect(sent.html).toContain('background:#fff2cc');
+    expect(sent.html).toContain('href="https://app.example.com/tasks?task=123"');
+    expect(sent.html).toContain('href="https://elqyra.com"');
+    expect(sent.text).toContain('View ticket: https://app.example.com/tasks?task=123');
+    expect(sent.text).toContain('https://elqyra.com');
+  });
+
+  it('uses a distinct colour for to-do tasks and escapes their status label', async () => {
+    sendMail.mockResolvedValueOnce({ envelope: { from: 'mail@example.com', to: ['personal@example.com'] }, messageId: 'message', accepted: ['personal@example.com'], rejected: [], pending: [], response: '250 OK' });
+    await new MailService().sendRequired({ ...message, taskStatus: { status: 'TODO', label: '<To do>' } });
+    const sent = sendMail.mock.calls[0][0] as { html: string };
+    expect(sent.html).toContain('background:#e7efff');
+    expect(sent.html).toContain('Status: &lt;To do&gt;');
   });
 
   it('does not claim delivery when SMTP is not configured', async () => {

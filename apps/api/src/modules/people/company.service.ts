@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma, type Branch, type CompanyProfile } from '@prisma/client';
 import {
   gstStateName,
@@ -51,6 +51,7 @@ function toProfileDto(p: CompanyProfile, slug: string): CompanyProfileDto {
     invoiceNextNumber: p.invoiceNextNumber,
     quotePrefix: p.quotePrefix,
     brandColor: p.brandColor,
+    weeklyDirectorEmailEnabled: p.weeklyDirectorEmailEnabledAt !== null,
     updatedAt: p.updatedAt.toISOString(),
   };
 }
@@ -108,13 +109,16 @@ export class CompanyService {
 
   updateProfile(input: UpdateCompanyProfile): Promise<CompanyProfileDto> {
     const auth = requireAuth();
+    if (input.weeklyDirectorEmailEnabled !== undefined && !auth.isOwner && auth.roleKey !== 'owner' && auth.roleKey !== 'admin') {
+      throw new ForbiddenException('Only a company owner or administrator can change the director email setting');
+    }
     return this.db.tenant(async (tx) => {
       const tenant = assertFound(await tx.tenant.findUnique({ where: { id: auth.tenantId! } }), 'Company');
       const before =
         (await tx.companyProfile.findUnique({ where: { tenantId: auth.tenantId! } })) ??
         (await tx.companyProfile.create({ data: { tenantId: auth.tenantId!, displayName: tenant.name } }));
 
-      const { stateCode: _sc, ...rest } = input;
+      const { stateCode: _sc, weeklyDirectorEmailEnabled, ...rest } = input;
       const gstin = input.gstin !== undefined ? input.gstin : before.gstin;
       const pan = input.pan !== undefined ? input.pan : before.pan;
       if (gstin && pan && gstin.slice(2, 12) !== pan) {
@@ -122,7 +126,13 @@ export class CompanyService {
           { path: 'pan', message: 'PAN does not match the PAN inside the GSTIN' },
         ]);
       }
-      const data: Prisma.CompanyProfileUpdateInput = { ...rest, ...resolveState({ gstin: input.gstin, stateCode: input.stateCode }) };
+      const data: Prisma.CompanyProfileUpdateInput = {
+        ...rest,
+        ...resolveState({ gstin: input.gstin, stateCode: input.stateCode }),
+        ...(weeklyDirectorEmailEnabled === undefined ? {} : {
+          weeklyDirectorEmailEnabledAt: weeklyDirectorEmailEnabled ? (before.weeklyDirectorEmailEnabledAt ?? new Date()) : null,
+        }),
+      };
       const after = await tx.companyProfile.update({ where: { tenantId: auth.tenantId! }, data });
       if (input.displayName && input.displayName !== tenant.name) {
         await tx.tenant.update({ where: { id: tenant.id }, data: { name: input.displayName } });

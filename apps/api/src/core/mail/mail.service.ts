@@ -1,4 +1,5 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import type { TaskStatus } from '@splec/shared';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { loadEnv } from '../config/env';
 
@@ -8,6 +9,7 @@ export interface MailMessage {
   /** Short plain-text body. An HTML version is rendered from it with the Elqyra layout. */
   text: string;
   action?: { label: string; url: string };
+  taskStatus?: { status: TaskStatus; label: string };
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
   /** Reply-To header (e.g. the company's email when sending documents to clients). */
   replyTo?: string;
@@ -122,7 +124,7 @@ export class MailService implements OnModuleInit {
 }
 
 function renderText(msg: MailMessage) {
-  return msg.action ? `${msg.text}\n\n${msg.action.label}: ${msg.action.url}\n` : msg.text;
+  return `${msg.text}${msg.action ? `\n\n${msg.action.label}: ${msg.action.url}` : ''}\n\nElqyra: https://elqyra.com\n`;
 }
 
 function esc(s: string) {
@@ -130,12 +132,25 @@ function esc(s: string) {
 }
 
 function renderHtml(msg: MailMessage) {
+  const statusColors: Record<TaskStatus, { background: string; color: string }> = {
+    BACKLOG: { background: '#e8edf0', color: '#334b55' },
+    TODO: { background: '#e7efff', color: '#1e40af' },
+    IN_PROGRESS: { background: '#fff2cc', color: '#854d0e' },
+    CODE_REVIEW: { background: '#f0e9ff', color: '#6b21a8' },
+    TESTING: { background: '#e3f3ff', color: '#075985' },
+    BLOCKED: { background: '#fee8e8', color: '#991b1b' },
+    DONE: { background: '#dcfce7', color: '#166534' },
+  };
+  const status = msg.taskStatus && statusColors[msg.taskStatus.status];
+  const badge = status && msg.taskStatus
+    ? `<p style="margin:0 0 20px"><span style="display:inline-block;padding:6px 12px;border-radius:20px;background:${status.background};color:${status.color};font-size:13px;font-weight:700">Status: ${esc(msg.taskStatus.label)}</span></p>`
+    : '';
   const paragraphs = esc(msg.text)
     .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 16px;line-height:1.6">${p.replace(/\n/g, '<br>')}</p>`)
+    .map((p) => `<p style="margin:0 0 16px;line-height:1.6">${p.replace(/https?:\/\/[^\s<]+/g, (url) => `<a href="${url}" style="color:#0f3b45">${url}</a>`).replace(/\n/g, '<br>').replace(/(^|<br>)([A-Za-z][A-Za-z0-9 ()'/-]{0,60}):/g, '$1<strong style="color:#0f3b45">$2:</strong>')}</p>`)
     .join('');
   const button = msg.action
     ? `<p style="margin:24px 0"><a href="${esc(msg.action.url)}" style="display:inline-block;background:#0f3b45;color:#ffffff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">${esc(msg.action.label)}</a></p><p style="color:#56696e;font-size:12px">Or paste this link into your browser:<br>${esc(msg.action.url)}</p>`
     : '';
-  return `<!doctype html><html><body style="margin:0;background:#f2f6f5;font-family:'Public Sans',Segoe UI,Arial,sans-serif;color:#132a30"><div style="max-width:560px;margin:32px auto;background:#ffffff;border-radius:16px;padding:32px;border:1px solid #d9e3e2"><img src="https://elqyra.com/assets/elqyra-logo.png" width="124" height="36" alt="Elqyra" style="display:block;border:0;margin-bottom:24px;font-weight:700;font-size:18px;color:#0f3b45">${paragraphs}${button}</div></body></html>`;
+  return `<!doctype html><html><body style="margin:0;background:#f2f6f5;font-family:'Public Sans',Segoe UI,Arial,sans-serif;color:#132a30"><div style="max-width:560px;margin:32px auto;background:#ffffff;border-radius:16px;padding:32px;border:1px solid #d9e3e2"><a href="https://elqyra.com" style="text-decoration:none"><img src="https://elqyra.com/assets/elqyra-logo.png" width="124" height="36" alt="Elqyra" style="display:block;border:0;margin-bottom:24px;font-weight:700;font-size:18px;color:#0f3b45"></a>${badge}${paragraphs}${button}<hr style="border:0;border-top:1px solid #d9e3e2;margin:28px 0 16px"><p style="margin:0;color:#56696e;font-size:12px">Sent by <a href="https://elqyra.com" style="color:#0f3b45;font-weight:700">Elqyra</a></p></div></body></html>`;
 }

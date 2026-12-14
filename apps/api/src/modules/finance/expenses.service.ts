@@ -129,6 +129,7 @@ export class ExpensesService {
       });
       await this.events.publish(tx, 'expense.created', {
         expenseId: row.id,
+        description: row.description,
         category: row.category,
         amount: money(row.amount)!,
         currency: row.currency,
@@ -173,6 +174,12 @@ export class ExpensesService {
         summary: `Updated expense '${row.description}'${row.status !== before.status ? ' (re-submitted for approval)' : ''}`,
         changes: changes as Prisma.InputJsonValue,
       });
+      if (Object.keys(changes).length) {
+        await this.events.publish(tx, 'expense.updated', {
+          expenseId: row.id, description: row.description, category: row.category,
+          amount: money(row.amount)!, currency: row.currency, projectId: row.projectId, status: row.status,
+        });
+      }
       return this.dto(tx, row);
     });
   }
@@ -212,7 +219,7 @@ export class ExpensesService {
         summary: `${past} expense '${row.description}' (${money(row.amount)} ${row.currency})`,
         changes: { status: { from: row.status, to: fresh.status }, ...(fresh.rejectionReason ? { reason: fresh.rejectionReason } : {}) },
       });
-      if (action === 'expense.approved' || action === 'expense.rejected') {
+      if (action === 'expense.approved' || action === 'expense.rejected' || action === 'expense.paid') {
         await this.events.publish(tx, action, {
           expenseId: id,
           description: row.description,

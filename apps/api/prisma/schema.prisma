@@ -532,6 +532,7 @@ model CompanyProfile {
   quoteNextNumber      Int          @default(1) @map("quote_next_number")
   brandColor           String?      @map("brand_color")
   settings             Json         @default("{}")
+  weeklyDirectorEmailEnabledAt DateTime? @map("weekly_director_email_enabled_at") @db.Timestamptz(3)
   createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1274,6 +1275,17 @@ model OutboxEvent {
   @@index([status, availableAt])
   @@index([tenantId, createdAt])
   @@map("outbox_events")
+}
+
+model DirectorEmailDelivery {
+  id          String    @id
+  tenantId    String    @map("tenant_id") @db.Uuid
+  availableAt DateTime  @default(now()) @map("available_at") @db.Timestamptz(3)
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([tenantId, createdAt])
+  @@map("director_email_deliveries")
 }
 
 model Notification {
