@@ -115,7 +115,9 @@ compute size at 0.25 CU so the hours last.
 The Blueprint seeds no demo company (`SEED_DEMO_DATA` and `DEMO_LOGIN_ENABLED` are `"false"`). Set both to `"true"` in
 `render.yaml` to add **Nimbus Digital (Demo)** and the **Explore the demo company** button (demo users share
 `SEED_DEMO_PASSWORD`, default `ElqyraDemo@2026`). Optional environment variables (service → *Environment*): `SMTP_URL`
-(e.g. `smtp://USER:KEY@smtp-relay.brevo.com:2525`) and `MAIL_FROM` for real email.
+(e.g. `smtp://USER:KEY@smtp-relay.brevo.com:2525`) and `MAIL_FROM` for real email. Set both in the dashboard only —
+`render.yaml` doesn't declare them, because a value declared there replaces the dashboard's on every Blueprint sync (each
+push that changes `render.yaml`). After changing either, choose **Save and deploy** and wait for **Live**.
 
 #### Move an existing Render database to Neon
 
@@ -166,8 +168,8 @@ docker run -p 4000:4000 \
 | `APP_URL` | prod | `RENDER_EXTERNAL_URL` or `http://localhost:5173` | Public URL used in email links |
 | `CORS_ORIGINS` | prod | `RENDER_EXTERNAL_URL` | Comma-separated allowed origins (same-origin deploys don't need more) |
 | `PORT` | | `4000` | HTTP port |
-| `SMTP_URL` | | empty | e.g. `smtp://user:pass@smtp-relay.brevo.com:2525`. Use `smtp://` (STARTTLS) for ports 2525/587 and `smtps://` only for implicit-TLS port 465. Render's free plan blocks 25, 465 and 587, so use 2525 there. Connections give up after 15 s (override with `?connectionTimeout=…`). Without it, emails (verification, reset, invites) are written to the server log; admins can still copy invite links in the UI. |
-| `MAIL_FROM` | | `Elqyra <no-reply@elqyra.com>` | Sender. Providers such as Brevo reject mail from an address or domain they have not verified, so set this to a verified sender. |
+| `SMTP_URL` | | empty | e.g. `smtp://login:KEY@smtp-relay.brevo.com:2525`. With Brevo use the **SMTP** login and key from *Settings → SMTP & API → SMTP* (not an API key, not your account email). Use `smtp://` (STARTTLS) for ports 2525/587 and `smtps://` only for implicit-TLS port 465. Render's free plan blocks 25, 465 and 587, so use 2525 there. Connections give up after 15 s (override with `?connectionTimeout=…`). Without it, emails (verification, reset, invites) are written to the server log; admins can still copy invite links in the UI. |
+| `MAIL_FROM` | | `Elqyra <no-reply@elqyra.com>` | Sender. Providers such as Brevo accept the message and then block it (*Transactional → Logs*: "the sender you used … is not valid") unless this address is validated (*Senders*) or its whole domain is authenticated with DNS records. A free-mail sender such as `@gmail.com` can be validated but cannot be authenticated, so expect spam filtering; authenticate your own domain for real use. Set it in the Render dashboard, not in `render.yaml`. The startup log line `Sending email through … as …` shows the sender in use. |
 | `SEED_ON_START` | | `false` | Run the idempotent seed at boot |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | | `admin@elqyra.com` / generated | Platform Super Admin (owner of the "Elqyra" company). The password is only used when the seed creates the admin. If no user has this email but a platform admin exists, the seed uses that admin and creates no second admin or company. |
 | `SEED_DEMO_DATA` / `SEED_DEMO_PASSWORD` | | `true` / `ElqyraDemo@2026` | Demo company "Nimbus Digital (Demo)" + demo users (`render.yaml` sets `false`) |
@@ -185,10 +187,19 @@ possible after an interruption.
 
 To check that email works, save a secondary address in Account settings and choose **Send test
 email**. It sends a real message and, when delivery fails, reports the mail server's reason (login
-rejected, sender not verified, host unreachable or blocked). A ticket email is only sent when the
-ticket is *created* in a sprint with an assignee whose own secondary address is saved. In the server
-log, search for `SprintTaskEmail` (the email was sent, or why it was skipped), `EventBus` (a failed
-attempt; it is retried with backoff for about 20 minutes) and `Mail`.
+rejected, host unreachable or blocked). A sender the provider has not validated is only reported by
+the provider *after* it accepts the message, so "Test email sent" is not proof of delivery: also open
+the provider's log (Brevo: *Transactional → Logs*) and look for the message's status. A ticket email is
+only sent when the ticket is *created* in a sprint with an assignee whose own secondary address is
+saved. In the server log, search for `SprintTaskEmail` (the email was sent, or why it was skipped),
+`EventBus` (a failed attempt; it is retried with backoff for about 20 minutes) and `Mail`.
+
+To authenticate your own domain in Brevo (*Settings → Senders, Domains, IPs → Domains → Add a domain →
+Authenticate the domain yourself*), add the TXT and DKIM records Brevo lists at your DNS host
+(e.g. GoDaddy → DNS → Add New Record) and keep them for as long as you use Brevo. Keep a single DMARC
+record; if Brevo asks for a `rua` address, append `,mailto:rua@dmarc.brevo.com` to the existing one
+instead of adding a second record. Brevo's *Ask someone else* option emails these steps to whoever
+holds the DNS login. Every address on the domain is then valid as `MAIL_FROM`.
 
 Free SMTP: Brevo (300 emails/day) or Resend (3,000/month) — both provide SMTP credentials.
 

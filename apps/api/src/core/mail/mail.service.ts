@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { loadEnv } from '../config/env';
 
@@ -26,6 +26,15 @@ function withSmtpTimeouts(smtpUrl: string): string {
   return `${smtpUrl}${queryAt === -1 ? '?' : '&'}${missing.map(([key, ms]) => `${key}=${ms}`).join('&')}`;
 }
 
+/** `host:port` of an SMTP URL, without its credentials, so it is safe to log. */
+function hostOf(smtpUrl: string): string {
+  try {
+    return new URL(smtpUrl).host || 'the SMTP server';
+  } catch {
+    return 'the SMTP server';
+  }
+}
+
 /** A short, credential-free reason for a failed SMTP delivery. Safe to show to the person who triggered it. */
 export function describeMailError(err: unknown): string {
   const { code, response } = (err ?? {}) as { code?: unknown; response?: unknown };
@@ -50,15 +59,24 @@ export function describeMailError(err: unknown): string {
  * (verification, reset) can still be retrieved by an operator.
  */
 @Injectable()
-export class MailService {
+export class MailService implements OnModuleInit {
   private readonly logger = new Logger('Mail');
   private readonly transport: Transporter | null;
   private readonly from: string;
+  private readonly smtpHost: string | null;
 
   constructor() {
     const env = loadEnv();
     this.from = env.MAIL_FROM;
     this.transport = env.SMTP_URL ? nodemailer.createTransport(withSmtpTimeouts(env.SMTP_URL)) : null;
+    this.smtpHost = env.SMTP_URL ? hostOf(env.SMTP_URL) : null;
+  }
+
+  /** Providers such as Brevo accept a message and then block it when the sender isn't validated, so show which sender is in use. */
+  onModuleInit() {
+    if (this.smtpHost) {
+      this.logger.log(`Sending email through ${this.smtpHost} as ${this.from}. The provider must have validated this sender or its domain.`);
+    }
   }
 
   get enabled() {

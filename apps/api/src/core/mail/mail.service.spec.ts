@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
 import { loadEnv, type AppEnv } from '../config/env';
 import { describeMailError, MailService } from './mail.service';
@@ -36,6 +37,30 @@ describe('MailService required delivery', () => {
   it('does not claim delivery when SMTP is not configured', async () => {
     jest.mocked(loadEnv).mockReturnValue({ ...config, SMTP_URL: '' });
     await expect(new MailService().sendRequired(message)).rejects.toThrow('SMTP is not configured');
+  });
+
+  it('logs the SMTP host and sender at startup, never the credentials', () => {
+    jest.mocked(loadEnv).mockReturnValue({ ...config, SMTP_URL: 'smtp://login:secret-key@smtp-relay.brevo.com:2525' });
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    try {
+      new MailService().onModuleInit();
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls[0][0]).toContain('smtp-relay.brevo.com:2525 as Elqyra <mail@example.com>');
+      expect(log.mock.calls[0][0]).not.toMatch(/login|secret-key/);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('logs nothing at startup when SMTP is not configured', () => {
+    jest.mocked(loadEnv).mockReturnValue({ ...config, SMTP_URL: '' });
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    try {
+      new MailService().onModuleInit();
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it.each([

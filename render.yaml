@@ -48,8 +48,10 @@ services:
       # Your platform-admin password (admin@elqyra.com); used only when the seed creates that user.
       - key: SEED_ADMIN_PASSWORD
         sync: false
-      # Optional, add later in the dashboard: SMTP_URL (e.g. smtp://user:pass@smtp-relay.brevo.com:2525)
-      # to send real email. Free web services block ports 25/465/587, so use 2525. MAIL_FROM must be a
-      # sender your SMTP provider has verified.
-      - key: MAIL_FROM
-        value: "Elqyra <no-reply@elqyra.com>"
+      # Optional, add later in the dashboard (service → Environment), not in this file:
+      #   SMTP_URL   e.g. smtp://user:pass@smtp-relay.brevo.com:2525 (free web services block ports
+      #              25/465/587, so use 2525)
+      #   MAIL_FROM  a sender your SMTP provider has validated, e.g. Elqyra <you@your-domain>. Unset, the
+      #              app sends as Elqyra <no-reply@elqyra.com>.
+      # Don't declare them here: a value in this file replaces the dashboard's on every Blueprint sync
+      # (each push that changes this file).
