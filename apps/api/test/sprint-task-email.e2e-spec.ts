@@ -1,4 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { PasswordService } from '../src/core/auth/password.service';
@@ -79,6 +80,7 @@ describe('Sprint ticket email (e2e)', () => {
 
   it('does not send for non-sprint or unassigned tickets, or after the address is removed', async () => {
     send.mockClear();
+    const logs = jest.spyOn(Logger.prototype, 'log');
     await assignee.as('patch', '/api/v1/auth/me').send({ firstName: 'Alex', lastName: 'Employee', secondaryEmail: null }).expect(200);
     expect((await assignee.as('get', '/api/v1/auth/me').expect(200)).body.user.secondaryEmail).toBeNull();
     await owner.as('post', '/api/v1/tasks').send({ projectId, title: 'Ordinary task', assigneeId: assignee.membershipId }).expect(201);
@@ -86,6 +88,9 @@ describe('Sprint ticket email (e2e)', () => {
     await owner.as('post', '/api/v1/tasks').send({ projectId, sprintId, title: 'No secondary email', assigneeId: assignee.membershipId }).expect(201);
     await app.get(OutboxDispatcher).drain(100);
     expect(send).not.toHaveBeenCalled();
+    expect(logs).toHaveBeenCalledWith(expect.stringContaining('task, sprint, or assignee missing'));
+    expect(logs).toHaveBeenCalledWith(expect.stringContaining('assignee has no secondary email'));
+    logs.mockRestore();
   });
 
   it('rejects unauthorized and cross-project sprint creation', async () => {

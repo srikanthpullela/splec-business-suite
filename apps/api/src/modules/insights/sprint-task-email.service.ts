@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import type { DomainEventEnvelope } from '@splec/shared';
 import { dateOnly, money } from '../../common/serialize';
 import { loadEnv } from '../../core/config/env';
@@ -8,6 +8,8 @@ import { MailService } from '../../core/mail/mail.service';
 
 @Injectable()
 export class SprintTaskEmail implements OnModuleInit {
+  private readonly logger = new Logger('SprintTaskEmail');
+
   constructor(private readonly db: Db, private readonly bus: EventBus, private readonly mail: MailService) {}
 
   onModuleInit() {
@@ -16,11 +18,15 @@ export class SprintTaskEmail implements OnModuleInit {
 
   async handle(event: DomainEventEnvelope): Promise<void> {
     const { taskId, sprintId, assigneeMembershipId } = event.data;
-    if (typeof taskId !== 'string' || typeof sprintId !== 'string' || typeof assigneeMembershipId !== 'string') return;
+    if (typeof taskId !== 'string' || typeof sprintId !== 'string' || typeof assigneeMembershipId !== 'string') {
+      this.logger.log(`Skipped sprint ticket email for event ${event.id}: task, sprint, or assignee missing`);
+      return;
+    }
 
     const data = await this.db.tenant(async (tx) => {
       const outbox = await tx.outboxEvent.findFirst({ where: { id: event.id, tenantId: event.tenantId }, select: { taskEmailSentAt: true } });
-      if (!outbox || outbox.taskEmailSentAt) return null;
+      if (!outbox) return { reason: 'outbox event not found' } as const;
+      if (outbox.taskEmailSentAt) return { reason: 'already sent' } as const;
       const [task, sprint, member] = await Promise.all([
         tx.task.findFirst({
           where: { id: taskId, tenantId: event.tenantId, sprintId, assigneeId: assigneeMembershipId, deletedAt: null, project: { deletedAt: null } },
@@ -32,11 +38,17 @@ export class SprintTaskEmail implements OnModuleInit {
           select: { user: { select: { firstName: true, secondaryEmail: true } } },
         }),
       ]);
-      if (!task || !sprint || task.projectId !== sprint.projectId || !member?.user.secondaryEmail) return null;
+      if (!task) return { reason: 'task deleted, moved, or reassigned' } as const;
+      if (!sprint || task.projectId !== sprint.projectId) return { reason: 'sprint missing or mismatched' } as const;
+      if (!member) return { reason: 'assignee is inactive or is a client' } as const;
+      if (!member.user.secondaryEmail) return { reason: 'assignee has no secondary email' } as const;
       return { task, sprint, firstName: member.user.firstName, secondaryEmail: member.user.secondaryEmail };
     }, { tenantId: event.tenantId });
 
-    if (!data) return;
+    if ('reason' in data) {
+      this.logger.log(`Skipped sprint ticket email for event ${event.id}: ${data.reason}`);
+      return;
+    }
     const { task, sprint, firstName, secondaryEmail } = data;
     const key = `${task.project.code}-${task.number}`;
     const start = dateOnly(sprint.startDate) ?? 'Not set';
@@ -57,5 +69,6 @@ export class SprintTaskEmail implements OnModuleInit {
       (tx) => tx.outboxEvent.update({ where: { id: event.id }, data: { taskEmailSentAt: new Date() } }),
       { tenantId: event.tenantId },
     );
+    this.logger.log(`SMTP accepted sprint ticket email for event ${event.id}`);
   }
 }
