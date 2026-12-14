@@ -17,12 +17,13 @@ export const buttonVariants = cva(
         destructive: 'bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90',
         link: 'h-auto px-0 text-primary underline-offset-4 hover:underline',
       },
+      // Compact by default; padding and type step up from the `sm` breakpoint (640px) so phones stay tight.
       size: {
-        sm: 'h-8 px-3 text-[13px] [&_svg:not([class*=size-])]:size-3.5',
-        md: 'h-9 px-4',
-        lg: 'h-10 px-5 text-[15px]',
-        icon: 'size-9',
-        'icon-sm': 'size-8',
+        sm: 'h-7 gap-1.5 px-2.5 text-xs sm:px-3 sm:text-[13px] [&_svg:not([class*=size-])]:size-3.5',
+        md: 'h-8 px-3 text-[13px] sm:px-3.5 sm:text-sm',
+        lg: 'h-9 px-4 text-sm sm:px-5 sm:text-[15px]',
+        icon: 'size-8',
+        'icon-sm': 'size-7',
       },
     },
     compoundVariants: [{ variant: 'link', className: 'h-auto px-0' }],

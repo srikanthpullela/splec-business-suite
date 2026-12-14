@@ -179,20 +179,26 @@ docker run -p 4000:4000 \
 | `OUTBOX_POLL_MS` | | `2000` | Event dispatcher poll interval (`0` disables) |
 | `SWAGGER_ENABLED` | | `true` | `/api/docs` |
 
-Sprint tickets created with an assignee are emailed to the assignee's optional secondary address
-set in Account settings. The address is not verified; users should check it carefully. Delivery
-uses the outbox and requires `SMTP_URL` and a nonzero `OUTBOX_POLL_MS`; without SMTP the outbox
-retries and eventually marks the event failed. SMTP delivery is at-least-once, so duplicates are
-possible after an interruption.
+Tickets are emailed to the optional secondary address set in Account settings of the person
+responsible for them: the **assignee**, or, while a ticket has no assignee, its **reporter**. An
+email goes out when a ticket is created (in a sprint or not) and when it is updated: one email per
+save or board move, listing what changed (status, assignee, priority, due date, other fields) above
+the ticket's details and its sprint's start, end and duration. Saves that change nothing, comments
+and bulk sprint operations (adding work to a sprint, carry-over) send nothing. The address is not
+verified; users should check it carefully. Delivery uses the outbox and requires `SMTP_URL` and a
+nonzero `OUTBOX_POLL_MS`; without SMTP the outbox retries and eventually marks the event failed. SMTP
+delivery is at-least-once, so duplicates are possible after an interruption.
 
 To check that email works, save a secondary address in Account settings and choose **Send test
 email**. It sends a real message and, when delivery fails, reports the mail server's reason (login
 rejected, host unreachable or blocked). A sender the provider has not validated is only reported by
 the provider *after* it accepts the message, so "Test email sent" is not proof of delivery: also open
-the provider's log (Brevo: *Transactional → Logs*) and look for the message's status. A ticket email is
-only sent when the ticket is *created* in a sprint with an assignee whose own secondary address is
-saved. In the server log, search for `SprintTaskEmail` (the email was sent, or why it was skipped),
-`EventBus` (a failed attempt; it is retried with backoff for about 20 minutes) and `Mail`.
+the provider's log (Brevo: *Transactional → Logs*) and look for the message's status. The test email
+bypasses the event outbox that ticket emails use, so also create or edit a ticket and check the
+inbox (and spam). A ticket email is only sent when the person responsible has saved a secondary
+address, is active and is not a client. In the server log, search for `SprintTaskEmail` (the email
+was sent, or why it was skipped), `EventBus` (a failed attempt; it is retried with backoff for about
+20 minutes) and `Mail`.
 
 To authenticate your own domain in Brevo (*Settings → Senders, Domains, IPs → Domains → Add a domain →
 Authenticate the domain yourself*), add the TXT and DKIM records Brevo lists at your DNS host

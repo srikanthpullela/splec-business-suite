@@ -15,6 +15,7 @@ describe('Sprint ticket email (e2e)', () => {
   let projectId: string;
   let sprintId: string;
   let send: jest.SpyInstance;
+  const drain = () => app.get(OutboxDispatcher).drain(100);
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -72,24 +73,90 @@ describe('Sprint ticket email (e2e)', () => {
       expect(message.text).toContain(text);
     }
     expect(message.action.url).toContain(`/tasks?task=${created.body.id}`);
+    expect(message.subject).toBe(`New sprint ticket: ${created.body.key} — Build checkout`);
+    expect(message.text).toContain('Duration: 14 days');
     expect((await getEvent()).taskEmailSentAt).not.toBeNull();
     await db.tenant((tx) => tx.outboxEvent.update({ where: { id: failed.id }, data: { status: 'PENDING', availableAt: new Date(0) } }), { tenantId: owner.tenantId });
     await app.get(OutboxDispatcher).drain(100);
     expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it('does not send for non-sprint or unassigned tickets, or after the address is removed', async () => {
+  it('emails the assignee once per update, describing what changed, and nothing for a save that changes nothing', async () => {
+    const created = await owner.as('post', '/api/v1/tasks').send({
+      projectId, sprintId, title: 'Updatable', priority: 'LOW', assigneeId: assignee.membershipId,
+    }).expect(201);
+    await drain();
+    send.mockClear();
+
+    await owner.as('patch', `/api/v1/tasks/${created.body.id}`).send({
+      priority: 'HIGHEST', dueDate: '2030-01-12', status: 'IN_PROGRESS', description: 'Rewritten',
+    }).expect(200);
+    await drain();
+    expect(send).toHaveBeenCalledTimes(1);
+    const edited = send.mock.calls[0]![0];
+    expect(edited.to).toBe('alex.personal@example.com');
+    expect(edited.subject).toBe(`Ticket updated: ${created.body.key} — Updatable`);
+    for (const line of ['• Status: To do → In progress', '• Priority: Low → Highest', '• Due date: Not set → 2030-01-12', '• Description: updated']) {
+      expect(edited.text).toContain(line);
+    }
+    expect(edited.text).toContain('A ticket assigned to you has been updated.');
+    expect(edited.text).toContain('Sprint: Sprint Alpha');
+    expect(edited.action.url).toContain(`/tasks?task=${created.body.id}`);
+
+    send.mockClear();
+    await owner.as('patch', `/api/v1/tasks/${created.body.id}`).send({ priority: 'HIGHEST', status: 'IN_PROGRESS' }).expect(200);
+    await owner.as('post', `/api/v1/tasks/${created.body.id}/move`).send({ status: 'IN_PROGRESS' }).expect(200);
+    await drain();
+    expect(send).not.toHaveBeenCalled();
+
+    await owner.as('post', `/api/v1/tasks/${created.body.id}/move`).send({ status: 'CODE_REVIEW' }).expect(200);
+    await drain();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0].text).toContain('• Status: In progress → Code review');
+  });
+
+  it('emails any ticket, to its assignee or else its reporter, and nothing without a saved address', async () => {
     send.mockClear();
     const logs = jest.spyOn(Logger.prototype, 'log');
+
+    const plain = await owner.as('post', '/api/v1/tasks').send({ projectId, title: 'Ordinary task', assigneeId: assignee.membershipId }).expect(201);
+    await drain();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0]).toMatchObject({ to: 'alex.personal@example.com', subject: `New ticket: ${plain.body.key} — Ordinary task` });
+    expect(send.mock.calls[0]![0].text).not.toContain('Sprint:');
+
+    // Nobody is assigned, so the reporter is the recipient, but the owner has not saved an address yet.
+    send.mockClear();
+    await owner.as('post', '/api/v1/tasks').send({ projectId, sprintId, title: 'Unassigned, no address' }).expect(201);
+    await drain();
+    expect(send).not.toHaveBeenCalled();
+    expect(logs).toHaveBeenCalledWith(expect.stringContaining('recipient has no secondary email'));
+
+    const me = (await owner.as('get', '/api/v1/auth/me').expect(200)).body.user;
+    await owner.as('patch', '/api/v1/auth/me').send({ firstName: me.firstName, lastName: me.lastName, secondaryEmail: 'owner.personal@example.com' }).expect(200);
+    const unassigned = await owner.as('post', '/api/v1/tasks').send({ projectId, sprintId, title: 'Unassigned ticket' }).expect(201);
+    await drain();
+    expect(send).toHaveBeenCalledTimes(1);
+    const reporterMail = send.mock.calls[0]![0];
+    expect(reporterMail).toMatchObject({ to: 'owner.personal@example.com', subject: `New sprint ticket: ${unassigned.body.key} — Unassigned ticket` });
+    expect(reporterMail.text).toContain('It is not assigned to anyone yet.');
+    expect(reporterMail.text).toContain('Assignee: Unassigned');
+
+    // A ticket assigned before its creation email went out is mailed once, to the new assignee, not to its reporter as well.
+    send.mockClear();
+    const reassigned = await owner.as('post', '/api/v1/tasks').send({ projectId, title: 'Created, then assigned' }).expect(201);
+    await owner.as('patch', `/api/v1/tasks/${reassigned.body.id}`).send({ assigneeId: assignee.membershipId }).expect(200);
+    await drain();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0]).toMatchObject({ to: 'alex.personal@example.com', subject: `Ticket updated: ${reassigned.body.key} — Created, then assigned` });
+    expect(send.mock.calls[0]![0].text).toContain('• Assignee: Not set → Alex Employee');
+
+    send.mockClear();
     await assignee.as('patch', '/api/v1/auth/me').send({ firstName: 'Alex', lastName: 'Employee', secondaryEmail: null }).expect(200);
     expect((await assignee.as('get', '/api/v1/auth/me').expect(200)).body.user.secondaryEmail).toBeNull();
-    await owner.as('post', '/api/v1/tasks').send({ projectId, title: 'Ordinary task', assigneeId: assignee.membershipId }).expect(201);
-    await owner.as('post', '/api/v1/tasks').send({ projectId, sprintId, title: 'Unassigned' }).expect(201);
-    await owner.as('post', '/api/v1/tasks').send({ projectId, sprintId, title: 'No secondary email', assigneeId: assignee.membershipId }).expect(201);
-    await app.get(OutboxDispatcher).drain(100);
+    await owner.as('post', '/api/v1/tasks').send({ projectId, title: 'After removal', assigneeId: assignee.membershipId }).expect(201);
+    await drain();
     expect(send).not.toHaveBeenCalled();
-    expect(logs).toHaveBeenCalledWith(expect.stringContaining('task, sprint, or assignee missing'));
-    expect(logs).toHaveBeenCalledWith(expect.stringContaining('assignee has no secondary email'));
     logs.mockRestore();
   });
 

@@ -65,7 +65,7 @@ const DEFAULT_LOG_LEVELS: LogLevel[] = ['log', 'error', 'warn', 'debug', 'verbos
 /**
  * Nest applies the `logger` option process-wide and never restores it, so without the reset below a
  * server running in this process (start-prod) would silently drop every info-level log (such as
- * "SMTP accepted sprint ticket email") once the seed had run.
+ * "SMTP accepted ticket email") once the seed had run.
  */
 async function createQuietContext() {
   try {

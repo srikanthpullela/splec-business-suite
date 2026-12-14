@@ -81,7 +81,7 @@ behaviour (focus management, ARIA, keyboard) comes from Radix; styling from toke
 
 | Category | Components |
 |---|---|
-| Actions | Button (primary, secondary, outline, ghost, destructive, link; sizes sm/md/lg/icon), IconButton, DropdownMenu, ContextMenu |
+| Actions | Button (primary, secondary, outline, ghost, destructive, link; compact sizes sm 28px / md 32px / lg 36px / icon 32px / icon-sm 28px, with tighter padding and type below the 640px breakpoint), IconButton, DropdownMenu, ContextMenu |
 | Inputs | Input, Textarea, Select, Combobox (member/client pickers), Checkbox, RadioGroup, Switch, DatePicker, MoneyInput (currency-aware, decimal string), PercentInput, TagInput, FileDrop (Planned) |
 | Forms | Form/FormField (React Hook Form + `zodResolver(sharedSchema)`), Label, field-level error, form-level error banner |
 | Overlays | Dialog, AlertDialog (destructive confirm), Sheet/Drawer (task & lead detail), Popover, Tooltip, HoverCard |

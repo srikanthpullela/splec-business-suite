@@ -115,7 +115,11 @@ export function TaskFormDialog({ open, onOpenChange, projectId, sprintId, lockPr
             <FormField label="Status" error={errors.status?.message}>
               <Select {...register('status')} options={statusOptions} />
             </FormField>
-            <FormField label="Assignee" error={errors.assigneeId?.message} description={members.degraded ? 'Team directory unavailable — only you can be selected.' : undefined}>
+            <FormField
+              label="Assignee"
+              error={errors.assigneeId?.message}
+              description={members.degraded ? 'Team directory unavailable — only you can be selected.' : 'Emailed at their secondary email, if set. Unassigned tickets email you instead.'}
+            >
               <Select {...register('assigneeId', { setValueAs: emptyToNull })} placeholder="Unassigned" options={members.options.map((m) => ({ value: m.membershipId, label: m.name }))} />
             </FormField>
             <FormField label="Due date" error={errors.dueDate?.message}>

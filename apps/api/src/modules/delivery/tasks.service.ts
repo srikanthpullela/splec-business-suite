@@ -528,18 +528,19 @@ export class TasksService {
   private async recordChanges(tx: Tx, auth: AuthContext, before: DetailRow, after: DetailRow) {
     const key = taskKey(after.project.code, after.number);
     const base = { taskId: after.id, key, title: after.title, type: after.type, projectId: after.projectId, projectCode: after.project.code, actorMembershipId: auth.membershipId };
+    // Everything that changed in this mutation, published once as `task.updated` (e.g. for the ticket email).
+    const changes: Record<string, unknown> = {};
     if (before.status !== after.status) {
+      changes.status = { from: before.status, to: after.status };
       await this.activity(tx, auth, after.id, 'STATUS_CHANGED', { from: before.status, to: after.status });
       await this.events.publish(tx, 'task.status_changed', { ...base, from: before.status, to: after.status, assigneeMembershipId: after.assigneeId, reporterMembershipId: after.reporterId });
       if (after.status === 'DONE') await this.events.publish(tx, 'task.completed', { ...base, assigneeMembershipId: after.assigneeId, reporterMembershipId: after.reporterId });
     }
     if (before.assigneeId !== after.assigneeId) {
-      await this.activity(tx, auth, after.id, 'ASSIGNED', {
-        from: before.assigneeId,
-        to: after.assigneeId,
-        fromName: toMemberRef(before.assignee)?.name ?? null,
-        toName: toMemberRef(after.assignee)?.name ?? null,
-      });
+      const fromName = toMemberRef(before.assignee)?.name ?? null;
+      const toName = toMemberRef(after.assignee)?.name ?? null;
+      changes.assignee = { from: fromName, to: toName };
+      await this.activity(tx, auth, after.id, 'ASSIGNED', { from: before.assigneeId, to: after.assigneeId, fromName, toName });
       if (after.assigneeId) {
         const project = await tx.project.findUnique({ where: { id: after.projectId }, select: { id: true, managerId: true } });
         if (project) await this.access.ensureProjectMember(tx, auth.tenantId!, project, after.assigneeId);
@@ -548,9 +549,13 @@ export class TasksService {
     }
     const diff = AuditService.diff(activityView(before), activityView(after));
     if (Object.keys(diff).length) {
-      const changes: Record<string, unknown> = {};
-      for (const [field, change] of Object.entries(diff)) changes[field] = TEXT_FIELDS.has(field) ? { changed: true } : change;
-      await this.activity(tx, auth, after.id, 'UPDATED', { changes });
+      const fields: Record<string, unknown> = {};
+      for (const [field, change] of Object.entries(diff)) fields[field] = TEXT_FIELDS.has(field) ? { changed: true } : change;
+      await this.activity(tx, auth, after.id, 'UPDATED', { changes: fields });
+      Object.assign(changes, fields);
+    }
+    if (Object.keys(changes).length) {
+      await this.events.publish(tx, 'task.updated', { ...base, assigneeMembershipId: after.assigneeId, reporterMembershipId: after.reporterId, changes: changes as Prisma.InputJsonObject });
     }
   }
 

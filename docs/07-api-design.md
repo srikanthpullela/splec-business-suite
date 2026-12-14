@@ -485,6 +485,7 @@ records; consumers fetch more within the tenant if needed.
 | `project.completed` | `{ projectId, completedAt }` |
 | `milestone.completed` | `{ milestoneId, projectId, name, amount? }` |
 | `task.created` | `{ taskId, key, projectId, type, priority, assigneeId?, reporterId? }` |
+| `task.updated` | `{ taskId, key, title, type, projectId, assigneeMembershipId?, reporterMembershipId?, changes: { [field]: { from, to } \| { changed: true } } }`. One event per task save or board move that changed something (`status` and `assignee` appear in `changes` next to the edited fields), published alongside `task.status_changed` / `task.assigned`. Drives the ticket email. Endpoints subscribed to `*` receive it. |
 | `task.assigned` | `{ taskId, key, projectId, fromAssigneeId?, toAssigneeId? }` |
 | `task.status_changed` | `{ taskId, key, projectId, from: TaskStatus, to: TaskStatus }` |
 | `task.completed` | `{ taskId, key, projectId, completedAt }` |

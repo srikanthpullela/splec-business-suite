@@ -17,6 +17,7 @@ export const DOMAIN_EVENTS = [
   'project.completed',
   'milestone.completed',
   'task.created',
+  'task.updated',
   'task.assigned',
   'task.status_changed',
   'task.completed',

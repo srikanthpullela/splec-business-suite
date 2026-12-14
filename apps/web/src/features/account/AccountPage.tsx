@@ -130,7 +130,7 @@ function ProfileCard() {
           <FormField
             label="Secondary email"
             error={errors.secondaryEmail?.message}
-            description="Tickets assigned to you when created in a sprint will be sent here. Check the address carefully; it is not verified. Leave blank to turn these emails off."
+            description="We email ticket details here when a ticket assigned to you, or reported by you with no assignee yet, is created or updated. The address is not verified, so check it carefully. Leave blank to turn these emails off."
             labelAside={
               user.secondaryEmail ? (
                 <Button
