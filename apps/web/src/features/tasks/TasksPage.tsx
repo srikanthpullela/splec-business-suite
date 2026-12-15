@@ -21,7 +21,7 @@ export default function TasksPage() {
   const { can } = useAuth();
   const [sp, setSp] = useSearchParams();
   const { params, filter, setFilter, setPage, setPageSize, setSort, setSearch, update } = useListParams({ sort: '-updatedAt' });
-  const view = sp.get('view') === 'board' ? 'board' : 'list';
+  const view = sp.get('view') === 'list' ? 'list' : 'board';
   const drawer = useTaskDrawer();
   const projects = useProjectOptions();
   const members = useMemberOptions();
@@ -92,13 +92,13 @@ export default function TasksPage() {
             Clear
           </Button>
         )}
-        <Tabs value={view} onValueChange={(v) => update({ view: v === 'list' ? undefined : v })} className="lg:ml-auto">
+        <Tabs value={view} onValueChange={(v) => update({ view: v === 'board' ? undefined : v })} className="lg:ml-auto">
           <TabsList variant="pill" aria-label="View">
-            <TabsTrigger value="list">
-              <List /> List
-            </TabsTrigger>
             <TabsTrigger value="board">
               <SquareKanban /> Board
+            </TabsTrigger>
+            <TabsTrigger value="list">
+              <List /> List
             </TabsTrigger>
           </TabsList>
         </Tabs>

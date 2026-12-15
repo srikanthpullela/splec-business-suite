@@ -103,3 +103,6 @@ Start at [docs/README.md](docs/README.md): [architecture](docs/01-product-archit
 [UX & design system](docs/06-ux-design-system.md) · [API design](docs/07-api-design.md) · [roadmap](docs/08-roadmap.md) ·
 [module specs](docs/09-module-specs.md) · [integrations framework](docs/10-integrations-framework.md) · [security](docs/11-security.md) ·
 [deployment](docs/12-deployment.md) · [ADRs](docs/adr/).
+
+Working from another computer, or with an AI agent? [AGENTS.md](AGENTS.md) lists the accounts, services,
+deploy flow, local setup and conventions, and where each secret lives (secrets are never in the repo).
