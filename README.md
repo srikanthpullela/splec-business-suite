@@ -16,9 +16,10 @@ Its first customer is **Elqyra** itself; it is built to be sold to businesses ev
 |---|---|
 | Accounts & companies | Company registration & onboarding, login, email verification, password reset, TOTP two-factor auth, rotating refresh sessions with reuse detection, account lockout, company switcher, create additional companies, invitations by secure link |
 | Multi-tenancy | Shared schema + `tenant_id` everywhere + **PostgreSQL Row-Level Security (forced)** + app-level scoping, verified by e2e isolation tests |
-| Roles & permissions | 75 granular permissions, 8 system roles (Owner, Admin, Project Manager, Team Lead, Employee, Finance, Sales, Client) + custom roles, permission-matrix editor, menu filtered by permission |
+| Roles & permissions | 77 granular permissions, 8 system roles (Owner, Admin, Project Manager, Team Lead, Employee, Finance, Sales, Client) + custom roles, permission-matrix editor, menu filtered by permission |
 | Dashboard | Live KPIs, finance/project/task/workload/client charts, deadlines, alerts, quick actions, per-user customizable widgets |
 | Ideas | Directors' discussion board: ideas written in markdown with images (paste or drop), organised in groups; select any passage to ask a question or comment on it, Word-style (threads with replies, resolve and reopen); a discussion below each idea; in-app notifications and director email alerts |
+| Documents | Directors' document library: nested folders, upload by button, drag-and-drop or paste, every version kept with notes, links to files in Google Drive or Dropbox, optional client / project, search, preview and download |
 | Assets | Directors' register of laptops, phones, licences and other equipment: tags (`AST-0001`), who has what and since when, handovers and returns with history, warranty alerts, purchase value, photos and invoices, CSV export |
 | CRM | Configurable pipeline Kanban, leads, activities/communication history, follow-ups, lead → client conversion without duplicates, analytics |
 | Clients | Clients, contacts, GSTIN/state, outstanding balances, activity |

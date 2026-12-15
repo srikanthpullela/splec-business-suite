@@ -281,6 +281,11 @@ enum AssetStatus {
   LOST
 }
 
+enum DocumentKind {
+  FILE
+  LINK
+}
+
 enum SubscriptionStatus {
   TRIALING
   ACTIVE
@@ -411,6 +416,9 @@ model Tenant {
   attachments       Attachment[]
   assets            Asset[]
   assetAssignments  AssetAssignment[]
+  documentFolders   DocumentFolder[]
+  documents         Document[]
+  documentVersions  DocumentVersion[]
 
   @@map("tenants")
 }
@@ -659,6 +667,10 @@ model Membership {
   assetAssignments   AssetAssignment[] @relation("AssetAssignee")
   assetHandovers     AssetAssignment[] @relation("AssetAssignedBy")
   assetReturns       AssetAssignment[] @relation("AssetReturnedBy")
+  documentFolders    DocumentFolder[] @relation("DocumentFolderCreator")
+  documentsCreated   Document[]       @relation("DocumentCreator")
+  documentsEdited    Document[]       @relation("DocumentEditor")
+  documentVersions   DocumentVersion[] @relation("DocumentVersionUploader")
 
   @@unique([tenantId, userId])
   @@index([userId])
@@ -809,6 +821,7 @@ model Client {
   leads         Lead[]          @relation("LeadConvertedClient")
   quotations    Quotation[]
   portalAccess  ClientPortalAccess[]
+  documents     Document[]
 
   @@index([tenantId, name])
   @@index([tenantId, status])
@@ -955,6 +968,7 @@ model Project {
   timeEntries TimeEntry[]
   releases   Release[]
   repositories RepositoryLink[]
+  documents  Document[]
 
   @@unique([tenantId, code])
   @@index([tenantId, status])
@@ -1897,4 +1911,81 @@ model AssetAssignment {
   @@index([tenantId, assetId, assignedOn])
   @@index([tenantId, membershipId])
   @@map("asset_assignments")
+}
+
+/// Folders for documents; nested through parent_id. Only empty folders can be deleted.
+model DocumentFolder {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  parentId    String?   @map("parent_id") @db.Uuid
+  name        String
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent    DocumentFolder?  @relation("DocumentFolderTree", fields: [parentId], references: [id], onDelete: NoAction)
+  children  DocumentFolder[] @relation("DocumentFolderTree")
+  documents Document[]
+  createdBy Membership?      @relation("DocumentFolderCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, parentId])
+  @@map("document_folders")
+}
+
+/// A company document: a file (with versions; the latest is copied onto the row for lists) or a link.
+model Document {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  tenantId       String       @map("tenant_id") @db.Uuid
+  folderId       String?      @map("folder_id") @db.Uuid
+  kind           DocumentKind
+  name           String
+  description    String?
+  url            String?
+  currentVersion Int          @default(0) @map("current_version")
+  fileName       String?      @map("file_name")
+  contentType    String?      @map("content_type")
+  size           Int?
+  clientId       String?      @map("client_id") @db.Uuid
+  projectId      String?      @map("project_id") @db.Uuid
+  createdById    String?      @map("created_by_id") @db.Uuid
+  updatedById    String?      @map("updated_by_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  folder    DocumentFolder?   @relation(fields: [folderId], references: [id], onDelete: NoAction)
+  client    Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  project   Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdBy Membership?       @relation("DocumentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy Membership?       @relation("DocumentEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  versions  DocumentVersion[]
+
+  @@index([tenantId, folderId])
+  @@index([tenantId, clientId])
+  @@index([tenantId, projectId])
+  @@map("documents")
+}
+
+/// The bytes of each uploaded version of a file document.
+model DocumentVersion {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  documentId   String   @map("document_id") @db.Uuid
+  number       Int
+  fileName     String   @map("file_name")
+  contentType  String   @map("content_type")
+  size         Int
+  data         Bytes
+  note         String?
+  uploadedById String?  @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  document   Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploadedBy Membership? @relation("DocumentVersionUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@unique([documentId, number])
+  @@index([tenantId, documentId])
+  @@map("document_versions")
 }

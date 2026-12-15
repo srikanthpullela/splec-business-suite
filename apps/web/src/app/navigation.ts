@@ -332,7 +332,16 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'resources',
     label: 'Resources',
     items: [
-      soon('documents', 'Documents', FolderOpen, 5, 'Shared files, contracts and project documents.'),
+      {
+        id: 'documents',
+        label: 'Documents',
+        path: '/documents',
+        icon: FolderOpen,
+        permissions: ['documents.view'],
+        status: 'live',
+        description: 'Contracts, policies, templates and other company files, in folders.',
+        keywords: ['files', 'contracts', 'policies', 'folders', 'drive'],
+      },
       {
         id: 'assets',
         label: 'Assets',

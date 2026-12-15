@@ -88,7 +88,7 @@ export class SubscriptionService {
             used: usage.storageBytes,
             limit: storageLimit,
             note:
-              'Images in ideas, screenshots on tickets, receipts on expenses and files on assets' +
+              'Documents, images in ideas, and files on tickets, expenses and assets' +
               (limits.storageGb === null || storageLimit < limits.storageGb * 1024 ** 3 ? `. This server allows ${formatBytes(storageLimit)} per company.` : ''),
           },
         },

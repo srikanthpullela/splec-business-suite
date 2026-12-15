@@ -29,6 +29,11 @@ export const FILE_EXTENSIONS: Record<AttachmentType, string> = {
 
 /** A safe display name for an uploaded file, with the extension that matches its real type. */
 export function cleanFileName(name: string | undefined, type: AttachmentType): string {
+  return cleanName(name, FILE_EXTENSIONS[type], type === 'application/pdf' ? 'document' : 'image');
+}
+
+/** A safe file name ending in `.ext`: no path, control or reserved characters, at most 120 characters before the extension. */
+export function cleanName(name: string | undefined, ext: string, fallback = 'file'): string {
   const base = (name ?? '')
     .split(/[\\/]/)
     .pop()!
@@ -38,5 +43,52 @@ export function cleanFileName(name: string | undefined, type: AttachmentType): s
     .replace(/\.[A-Za-z0-9]{1,5}$/, '')
     .slice(0, 120)
     .trim();
-  return `${base || (type === 'application/pdf' ? 'document' : 'image')}.${FILE_EXTENSIONS[type]}`;
+  return `${base || fallback}.${ext}`;
+}
+
+// Documents also accept office files, archives and plain text. Containers are recognised by their first
+// bytes and told apart by extension; anything else (HTML, SVG, scripts, programs) is refused.
+const ZIP_TYPES: Record<string, string> = {
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  zip: 'application/zip',
+};
+/** Old Office formats share one container with installers (.msi), so only these extensions pass. */
+const OLE_TYPES: Record<string, string> = { doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint' };
+const TEXT_TYPES: Record<string, string> = { txt: 'text/plain', csv: 'text/csv', md: 'text/markdown' };
+
+export interface SniffedFile {
+  type: string;
+  ext: string;
+}
+
+/** What a document upload really is, from its bytes (and, for containers and text, its extension). */
+export function sniffDocumentType(buf: Uint8Array, fileName: string | undefined): SniffedFile | null {
+  const media = sniffAttachmentType(buf);
+  if (media) return { type: media, ext: FILE_EXTENSIONS[media] };
+  const ext = /\.([A-Za-z0-9]{1,5})$/.exec(fileName ?? '')?.[1]?.toLowerCase() ?? '';
+  if (buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
+    return ZIP_TYPES[ext] ? { type: ZIP_TYPES[ext], ext } : { type: ZIP_TYPES.zip, ext: 'zip' };
+  }
+  if (buf.length >= 8 && [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((b, i) => buf[i] === b)) {
+    return OLE_TYPES[ext] ? { type: OLE_TYPES[ext], ext } : null;
+  }
+  if (TEXT_TYPES[ext] && isPlainText(buf)) return { type: TEXT_TYPES[ext], ext };
+  return null;
+}
+
+/** UTF-8 text without NUL bytes that doesn't start like markup. */
+function isPlainText(buf: Uint8Array): boolean {
+  if (!buf.length || buf.includes(0)) return false;
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch {
+    return false;
+  }
+  return !text.replace(/^\uFEFF/, '').trimStart().startsWith('<');
 }

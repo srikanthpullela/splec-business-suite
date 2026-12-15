@@ -110,8 +110,8 @@ directly in the current sprint" can time out under heavy load.
   e2e test fails otherwise.
 - Avoid `npx prisma format`: it re-aligns the whole schema. Edit `schema.prisma` by hand and generate
   migrations with `prisma migrate diff`.
-- **Files** (images in Ideas; screenshots on tickets, receipts on expenses, photos and invoices on assets)
-  are stored in PostgreSQL (`idea_images`, `attachments`) and share one per-company limit, `FILE_STORAGE_LIMIT_MB` (500 MB), checked
+- **Files** (Documents; images in Ideas; screenshots on tickets, receipts on expenses, photos and invoices
+  on assets) are stored in PostgreSQL (`document_versions`, `idea_images`, `attachments`) and share one per-company limit, `FILE_STORAGE_LIMIT_MB` (500 MB), checked
   with `assertStorageRoom` in `apps/api/src/core/files/storage.ts`. Count any new file table there too.
   The browser shrinks images before upload; the API checks file types by their bytes
   (`core/files/file-types.ts`), never trusting the name or declared type, and never accepts SVG or HTML.

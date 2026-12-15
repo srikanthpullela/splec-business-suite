@@ -17,7 +17,7 @@ flowchart LR
 
 | Concept | Implementation |
 |---|---|
-| Permission | A string key `<resource>.<action>` from `PERMISSION_GROUPS` (75 keys in 17 groups). Unknown keys are rejected (`isPermissionKey`). |
+| Permission | A string key `<resource>.<action>` from `PERMISSION_GROUPS` (77 keys in 18 groups). Unknown keys are rejected (`isPermissionKey`). |
 | Role | `roles` row per tenant: `key`, `name`, `is_system`, `permissions text[]`. Unique `(tenant_id, key)`. |
 | Membership | Exactly one role per membership (`memberships.role_id`). A user can hold different roles in different companies. |
 | System roles | 8 templates seeded for every new company: `owner`, `admin`, `project_manager`, `team_lead`, `employee`, `finance_manager`, `sales_manager`, `client`. |
@@ -128,12 +128,20 @@ Company equipment is for directors too: only Owner and Admin get `assets.*` by d
 sees every asset, who has it, its history, and its photos and invoices; `assets.manage` adds, edits,
 hands over, takes back, retires and deletes assets and their files.
 
+### Documents
+
+The company's document library is for directors as well: only Owner and Admin get `documents.*` by
+default. `documents.view` browses folders, opens and downloads every file and version and follows
+links; `documents.manage` uploads, adds links and new versions, renames, moves and deletes documents,
+older versions and (empty) folders. Linking a document to a client or project does not show it to that
+project's team or in the client portal.
+
 ## 5. System roles at a glance
 
 | Role | Key | Intended for | # permissions |
 |---|---|---|---|
-| Company Owner | `owner` | Founder; full access incl. subscription & billing | 74 (all except `portal.access`) |
-| Company Admin | `admin` | Operations admin; everything except `subscription.manage` | 73 |
+| Company Owner | `owner` | Founder; full access incl. subscription & billing | 76 (all except `portal.access`) |
+| Company Admin | `admin` | Operations admin; everything except `subscription.manage` | 75 |
 | Project Manager | `project_manager` | Runs assigned projects, milestones, tasks, sprints and releases; approves time; manages portal visibility | 23 |
 | Team Lead | `team_lead` | Coordinates tasks, sprints and releases on assigned projects; approves time | 13 |
 | Employee | `employee` | Works on own tasks; tracks own time | 9 |
@@ -142,7 +150,7 @@ hands over, takes back, retires and deletes assets and their files.
 | Client | `client` | External customer — portal only | 1 |
 
 When permissions are added to the catalog, a migration back-fills the **system roles of existing
-companies** with the new template keys (done for the Phase 3–5 keys and the `ideas.*` and `assets.*` keys); custom
+companies** with the new template keys (done for the Phase 3–5 keys and the `ideas.*`, `assets.*` and `documents.*` keys); custom
 roles are unchanged.
 
 ## 6. Full permission matrix
@@ -226,6 +234,9 @@ the **Roles & Permissions** screen shows the live matrix.
 | `expenses.delete` | Delete expenses | ✅ | ✅ | — | — | — | ✅ | — | — |
 | `expenses.approve` | Approve expenses | ✅ | ✅ | — | — | — | ✅ | — | — |
 | `finance.reports` | View financial reports & KPIs | ✅ | ✅ | — | — | — | ✅ | — | — |
+| **Documents** | |  |  |  |  |  |  |  |  |
+| `documents.view` | View & download company documents | ✅ | ✅ | — | — | — | — | — | — |
+| `documents.manage` | Upload, organise & delete documents and folders | ✅ | ✅ | — | — | — | — | — | — |
 | **Assets** | |  |  |  |  |  |  |  |  |
 | `assets.view` | View company assets & who has them | ✅ | ✅ | — | — | — | — | — | — |
 | `assets.manage` | Add, edit, assign & retire assets | ✅ | ✅ | — | — | — | — | — | — |
@@ -246,7 +257,7 @@ the **Roles & Permissions** screen shows the live matrix.
 | `portal.access` | Access the client portal | — | — | — | — | — | — | — | ✅ |
 | `portal.manage` | Invite clients to the portal & manage what they see | ✅ | ✅ | ✅ | — | — | — | — | — |
 
-Totals: Company Owner 74, Company Admin 73, Project Manager 23, Team Lead 13, Employee 9, Finance Manager 28, Sales Manager 20, Client 1 (of 75)
+Totals: Company Owner 76, Company Admin 75, Project Manager 23, Team Lead 13, Employee 9, Finance Manager 28, Sales Manager 20, Client 1 (of 77)
 
 Notes:
 

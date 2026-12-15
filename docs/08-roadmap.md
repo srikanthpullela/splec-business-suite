@@ -174,14 +174,15 @@ Bitbucket, configurable workflows, deployments, attendance & leave remain.
 | Support requests → `SUPPORT` tasks; two-way client-visible comments | ✅ |
 | Client-safe in-app notifications; staff-only notifications never addressed to client users | ✅ |
 | Client users don't consume paid seats and are excluded from the employee directory | ✅ |
-| Documents & file sharing in the portal (object storage, signed URLs) | ⬜ |
+| Documents: directors' library with folders, versions and links (files in Postgres) | ✅ |
+| Sharing documents in the portal; object storage with signed URLs for large files | ⬜ |
 | Client feedback / CSAT | ⬜ |
 | Email notifications to clients for portal events | ⬜ (quotation/invoice emails exist) |
 
 **Exit criteria:** a client contact can log in, see only their projects, approve a quotation, pay
 an invoice and raise a ticket ✅; isolation tests extended to portal users ✅.
 
-**Status:** ✅ delivered; documents and feedback remain.
+**Status:** ✅ delivered; document sharing in the portal and client feedback remain.
 
 ---
 
@@ -261,4 +262,4 @@ passed; on-call and incident runbook in place; pre-launch security checklist
 | **S1 — Production hardening** | Make Phases 1–5 production-shaped | Paid-tier deployment with backups/PITR and restore drill; error monitoring + alerting; SMTP domain (SPF/DKIM/DMARC); axe accessibility pass on new screens (sprints, time, quotations, portal); load test public pay/quote links; Razorpay live-mode checklist with a pilot customer |
 | **S2 — Finance completeness (P3 remainder)** | Close the invoicing gaps | Credit notes; recurring invoices; payment reminder emails; gateway refunds via Razorpay API (with `payment.refunded` reconciliation); `Idempotency-Key` on manual payments; kick off professional GST compliance review |
 | **S3 — OAuth connectors (P6)** | Remove token-based Beta limits | OAuth 2.0 framework (PKCE, state bound to tenant+user, refresh under lock, revoke); GitHub App installation flow; Jira OAuth 2.0 (3LO) with dynamic webhooks; health checks surfaced in Connected Apps |
-| **S4 — Portal & team remainders (P4/P5)** | Round out delivery & client experience | Documents (object storage, signed URLs) in projects and the portal; client feedback/CSAT; client email notifications for portal events; attendance & leave groundwork; @mentions in comments |
+| **S4 — Portal & team remainders (P4/P5)** | Round out delivery & client experience | Document sharing in projects and the portal (object storage, signed URLs); client feedback/CSAT; client email notifications for portal events; attendance & leave groundwork; @mentions in comments |

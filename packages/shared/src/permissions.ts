@@ -142,6 +142,14 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: 'documents',
+    label: 'Documents',
+    permissions: [
+      { key: 'documents.view', label: 'View & download company documents' },
+      { key: 'documents.manage', label: 'Upload, organise & delete documents and folders' },
+    ],
+  },
+  {
     module: 'assets',
     label: 'Assets',
     permissions: [

@@ -26,7 +26,7 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 | 12 | Invoices | MVP — credit notes/recurring planned |
 | 13 | Payments & Gateways | MVP (manual) + Razorpay **Beta** |
 | 14 | Finance & Expenses | MVP |
-| 15 | Documents | Planned (P5 remainder) |
+| 15 | Documents | MVP (directors' library; sharing with clients planned) |
 | 16 | Software Dev Integrations | **Beta** (GitHub, Jira) |
 | 17 | Integrations Marketplace | MVP + Beta connectors — OAuth/sync engine P6 |
 | 18 | Client Portal | MVP |
@@ -383,18 +383,31 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 
 ## 15. Documents
 
-- **Status:** Planned (P5 remainder)
-- **Purpose:** Files for projects/clients with versions and client sharing.
-- **Frontend screens:** Documents browser (folders), upload, version history, share with client.
-- **Backend services:** `DocumentsService` (signed upload/download URLs, tenant-prefixed keys,
-  size/MIME limits, malware-scan status), `StorageProvider` abstraction (S3-compatible: Cloudflare
-  R2 / Supabase Storage).
-- **Database tables:** `folders`, `documents`, `document_versions`.
-- **API endpoints:** `/documents[/:id]`, `/documents/upload-url`, `/documents/:id/download-url`, `/folders[/:id]`.
-- **Permissions:** new `documents.view|manage` keys.
-- **Dependencies:** Projects, Clients, Client Portal, Subscription (storage limit).
-- **External integrations:** Google Drive, OneDrive, Dropbox pickers (P6).
-- **Tests:** cross-tenant key access impossible; expired URLs rejected; storage quota enforced.
+- **Status:** MVP (the directors' document library). Planned: sharing documents with clients in the
+  portal, object storage for large files (signed URLs, malware scan), Google Drive / OneDrive / Dropbox
+  pickers (P6).
+- **Purpose:** One place for contracts, policies, templates and other company files, with every version
+  kept, so nothing lives only in someone's inbox.
+- **Frontend screens:** Documents (left menu, under Resources): breadcrumb folders, folder cards (rename,
+  delete when empty), search across all folders, document table (type, client / project, last change,
+  size); upload by button, drag-and-drop or paste anywhere on the page; add link; document drawer
+  (`?doc=<id>`): image preview, open (PDFs, images) or download, details, description, versions (upload a
+  new one with a note, download or delete older ones), edit (rename, move, client, project, link address).
+- **Backend services:** `DocumentsService` (folders up to 6 levels with unique names per folder; file type
+  from the bytes, see `core/files/file-types.ts`; versions numbered under a row lock; storage limit;
+  audit entries for every change).
+- **Database tables:** `document_folders`, `documents` (the latest version's name, type and size are
+  copied onto the row for lists), `document_versions` (bytes in Postgres).
+- **API endpoints:** `/document-folders[/:id]`, `/documents[/:id]`, `/documents/links`,
+  `/documents/:id/versions[/:number]`, `/documents/:id/file` (see
+  [07-api-design.md §2.11d](07-api-design.md#211d-documents)).
+- **Permissions:** `documents.view`, `documents.manage`; Owner and Admin by default
+  (see [05-roles-permissions.md](05-roles-permissions.md#documents)).
+- **Dependencies:** Clients and Projects (optional links), Subscription (file storage), Audit.
+- **External integrations:** links to documents in any web drive; pickers planned (P6).
+- **Tests:** unit — `file-types.spec` (office files, archives, text; markup and programs refused); e2e —
+  `documents.e2e-spec` (folders, types, downloads and caching, versions, links, moves, client links,
+  permissions, tenant isolation, storage limit).
 
 ## 16. Software Dev Integrations
 

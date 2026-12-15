@@ -167,10 +167,11 @@ rejects cross-tenant references.
 
 ## 8. File storage
 
-**MVP: files are stored in PostgreSQL.** Images pasted into **Ideas** (`idea_images`), and screenshots,
-receipts and asset photos or invoices on tickets, expenses and assets (`attachments`) are tenant tables with forced RLS like every other.
-They are served only through `GET /idea-images/:id` and `GET /attachments/:id`, after a tenant-scoped
-lookup and a permission check on the idea, ticket, expense or asset; other companies get `404`. The API judges a
+**MVP: files are stored in PostgreSQL.** Images pasted into **Ideas** (`idea_images`), screenshots,
+receipts and asset photos or invoices on tickets, expenses and assets (`attachments`), and **Documents**
+(`document_versions`) are tenant tables with forced RLS like every other.
+They are served only through `GET /idea-images/:id`, `GET /attachments/:id` and `GET /documents/:id/file`, after
+a tenant-scoped lookup and a permission check on the idea, ticket, expense, asset or document; other companies get `404`. The API judges a
 file's type by its bytes (images and PDF; never SVG or HTML), and each company's files share one storage
 limit: the smaller of `FILE_STORAGE_LIMIT_MB` (500 MB by default) and the plan's `storageGb`
 (`413 STORAGE_FULL`).

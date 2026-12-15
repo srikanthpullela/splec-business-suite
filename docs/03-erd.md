@@ -928,6 +928,57 @@ erDiagram
 Deleting an asset deletes its history and files. A handover closes the previous holder's row on the
 handover date and opens a new one.
 
+## 5e. Documents
+
+```mermaid
+erDiagram
+  document_folders |o--o{ document_folders : "contains (parent_id)"
+  document_folders |o--o{ documents : "files"
+  documents ||--o{ document_versions : "versions"
+  clients |o--o{ documents : "about"
+  projects |o--o{ documents : "about"
+
+  document_folders {
+    uuid id PK
+    uuid tenant_id FK
+    uuid parent_id FK "null at the top; up to 6 levels; deleted only when empty"
+    string name "unique in its folder, ignoring case (checked by the API)"
+    uuid created_by_id FK
+  }
+  documents {
+    uuid id PK
+    uuid tenant_id FK
+    uuid folder_id FK "null at the top level"
+    enum kind "FILE or LINK; CHECK: url only for links"
+    string name
+    text description
+    string url
+    int current_version "latest version number (0 for links)"
+    string file_name "latest version, for lists"
+    string content_type
+    int size
+    uuid client_id FK
+    uuid project_id FK
+    uuid created_by_id FK
+    uuid updated_by_id FK
+  }
+  document_versions {
+    uuid id PK
+    uuid tenant_id FK
+    uuid document_id FK
+    int number "UK with document_id"
+    string file_name
+    string content_type "sniffed from the bytes"
+    int size
+    bytes data
+    string note
+    uuid uploaded_by_id FK
+  }
+```
+
+Deleting a document deletes its versions. Folder links use `NO ACTION`, so a whole company can still be
+deleted in one statement while the API refuses to delete folders that aren't empty.
+
 ## 6. Index strategy
 
 Every tenant table's secondary indexes start with `tenant_id`, matching the RLS predicate and the
@@ -950,6 +1001,9 @@ dominant query shape, e.g.:
 | `attachments` | `(tenant_id, task_id)`; `(tenant_id, expense_id)`; `(tenant_id, asset_id)`; `(tenant_id, created_at)` pending clean-up |
 | `assets` | unique `(tenant_id, number)`; `(tenant_id, status)`; `(tenant_id, assigned_to_id)` |
 | `asset_assignments` | `(tenant_id, asset_id, assigned_on)`; `(tenant_id, membership_id)` |
+| `document_folders` | `(tenant_id, parent_id)` |
+| `documents` | `(tenant_id, folder_id)`; `(tenant_id, client_id)`; `(tenant_id, project_id)` |
+| `document_versions` | unique `(document_id, number)`; `(tenant_id, document_id)` |
 
 ## 7. Planned tables (later phases — not in the schema yet)
 
@@ -957,7 +1011,8 @@ All planned tables are tenant-scoped (`tenant_id` + RLS) unless stated otherwise
 planned earlier and are now implemented: `quotations`, `quotation_items`, `payment_orders`,
 `time_entries`, `timesheets`, `releases`, `client_portal_access` (replaces the planned
 `client_portal_users`), `external_links` (replaces the planned `integration_entity_links`),
-`inbound_webhook_events`, `share_links`, `repository_links`.
+`inbound_webhook_events`, `share_links`, `repository_links`, `documents`, `document_versions` and
+`document_folders` (replacing the planned `folders`; files are stored in Postgres for now, see §5e).
 
 | Table | Phase | Key columns |
 |---|---|---|
@@ -968,9 +1023,7 @@ planned earlier and are now implemented: `quotations`, `quotation_items`, `payme
 | `leave_requests` | P4 remainder | id, tenant_id, membership_id, type, start_date, end_date, days, reason, status, approver_id |
 | `deployments` | P4 remainder | id, tenant_id, project_id, release_id, environment, status, commit_sha, deployed_at, source (Elqyra never triggers deployments; records only) |
 | `workflows`, `workflow_statuses`, `workflow_transitions` | P4 remainder | Configurable per-project task workflows (see ADR 0006) |
-| `folders` | P5 remainder | id, tenant_id, parent_id, name, project_id / client_id, visibility |
-| `documents` | P5 remainder | id, tenant_id, folder_id, name, mime_type, size_bytes, current_version_id, project_id, client_id, client_visible |
-| `document_versions` | P5 remainder | id, tenant_id, document_id, version, object_key (`tenants/{tenant_id}/…`), sha256, size_bytes, uploaded_by_id, scan_status |
+| `documents` / `document_versions` additions | P5 remainder | `client_visible` (portal sharing); `object_key` (`tenants/{tenant_id}/…`), `sha256`, `scan_status` when files move to object storage |
 | `client_feedback` | P5 remainder | id, tenant_id, client_id, project_id, rating (CSAT), comment, submitted_by_membership_id |
 | `integration_sync_runs` | P6 | id, tenant_id, connection_id, cursor, started_at, finished_at, status, stats (json), error |
 | `api_keys` | P6 | id, tenant_id, name, prefix, key_hash, permissions (text[]), last_used_at, expires_at, revoked_at, created_by_id |

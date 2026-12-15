@@ -21,6 +21,7 @@ import { TimeModule } from './modules/time/time.module';
 import { IdeasModule } from './modules/ideas/ideas.module';
 import { AssetsModule } from './modules/assets/assets.module';
 import { AttachmentsModule } from './modules/attachments/attachments.module';
+import { DocumentsModule } from './modules/documents/documents.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { AttachmentsModule } from './modules/attachments/attachments.module';
     IdeasModule,
     AttachmentsModule,
     AssetsModule,
+    DocumentsModule,
   ],
   controllers: [HealthController],
   providers: [

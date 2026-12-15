@@ -145,7 +145,7 @@ Permission column notation (matches `apps/api/src/core/auth/auth.decorators.ts`)
 | Method | Path | Permission | Status |
 |---|---|---|---|
 | GET | `/roles` | `roles.view` | MVP |
-| GET | `/roles/permissions` | `roles.view` | MVP — catalog (`PERMISSION_GROUPS`, 75 keys) |
+| GET | `/roles/permissions` | `roles.view` | MVP — catalog (`PERMISSION_GROUPS`, 77 keys) |
 | POST | `/roles` | `roles.manage` | MVP |
 | PATCH | `/roles/:id` | `roles.manage` | MVP — owner role immutable |
 | DELETE | `/roles/:id` | `roles.manage` | MVP — custom & unused only |
@@ -393,8 +393,8 @@ notes say "author", others need `ideas.manage` (`403 IDEA_EDIT_FORBIDDEN` / `IDE
 ### 2.11b Attachments
 
 Screenshots on tickets, receipts on expenses, and photos, invoices and warranty cards on assets (staff only; the
-client portal never shows them). Files are stored in PostgreSQL with the company's data (`attachments`, forced RLS). Together with idea images they count
-toward the company's **file storage**: the smaller of `FILE_STORAGE_LIMIT_MB` (500 MB by default) and the plan's
+client portal never shows them). Files are stored in PostgreSQL with the company's data (`attachments`, forced RLS). Together with idea images and documents
+they count toward the company's **file storage**: the smaller of `FILE_STORAGE_LIMIT_MB` (500 MB by default) and the plan's
 `storageGb`. An upload that would go over it gets `413 STORAGE_FULL`.
 
 | Method | Path | Permission | Status |
@@ -422,6 +422,31 @@ active staff members only (`400 INVALID_MEMBER` for client-portal users and othe
 
 Every change is in the audit log (`asset.created`, `asset.updated`, `asset.deleted`, `asset.assigned`,
 `asset.returned`, `asset.attachment_added`, `asset.attachment_removed`).
+
+### 2.11d Documents
+
+The company's document library for the directors ([09-module-specs.md §15](09-module-specs.md#15-documents)):
+files with every version kept, and links to documents kept elsewhere, in nested folders. Files are stored in
+PostgreSQL and count toward the company's file storage ([§2.11b](#211b-attachments)).
+
+| Method | Path | Permission | Status |
+|---|---|---|---|
+| GET | `/document-folders` | `documents.view` | MVP — every folder (flat, with `parentId`, `documentCount`, `folderCount`) |
+| POST | `/document-folders` | `documents.manage` | MVP — `{ name, parentId? }`; names unique in their folder, ignoring case (`409 FOLDER_EXISTS`); up to 6 levels (`400 FOLDER_TOO_DEEP`) |
+| PATCH / DELETE | `/document-folders/:id` | `documents.manage` | MVP — rename `{ name }`; delete only when empty (`409 FOLDER_NOT_EMPTY`) |
+| GET | `/documents?folderId=&q=&clientId=&projectId=&kind=&sort=` | `documents.view` | MVP — `folderId=root` for the top level; without `folderId` it searches every folder; `q` matches name, description, file name and link address |
+| POST | `/documents?folderId=&clientId=&projectId=` | `documents.manage` | MVP — multipart `file`, ≤ 10 MB (`413`): PDF, images, Word/Excel/PowerPoint (also legacy .doc/.xls/.ppt), OpenDocument, ZIP, TXT/CSV/MD, judged by the bytes (`400 UNSUPPORTED_FILE`); `413 STORAGE_FULL`; the name comes from the file name |
+| POST | `/documents/links` | `documents.manage` | MVP — `{ name, url (http/https), description?, folderId?, clientId?, projectId? }` |
+| GET | `/documents/:id` | `documents.view` | MVP — with `versions` (newest first) |
+| PATCH | `/documents/:id` | `documents.manage` | MVP — `{ name?, description?, folderId?, clientId?, projectId?, url? }` (moving: `folderId`, `null` for the top level; `url` for links only, `400 NOT_A_LINK`) |
+| DELETE | `/documents/:id` | `documents.manage` | MVP — with every version |
+| POST | `/documents/:id/versions?note=` | `documents.manage` | MVP — multipart `file`, same rules as an upload; links: `409 NOT_A_FILE` |
+| DELETE | `/documents/:id/versions/:number` | `documents.manage` | MVP — an older version, to free space; the latest: `409 CURRENT_VERSION` |
+| GET | `/documents/:id/file?version=` | `documents.view` | MVP — the latest version unless `version` is given; PDFs and images `inline`, everything else `attachment`; `Cache-Control: private, max-age=31536000, immutable` with a version number, `private, no-cache` without |
+
+Every change is in the audit log (`document.uploaded`, `document.link_added`, `document.updated`,
+`document.version_added`, `document.version_deleted`, `document.deleted`, `document_folder.created`,
+`document_folder.renamed`, `document_folder.deleted`).
 
 ### 2.12 Integrations & webhooks
 

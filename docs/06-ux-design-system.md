@@ -135,7 +135,7 @@ link to the integrations marketplace if a connector alternative is planned). No 
 | | Payments | `/finance/payments` | `payments.view` | Live |
 | | Expenses | `/finance/expenses` | `expenses.view` | Live |
 | | Financial Reports | `/finance/reports` | `finance.reports` | Live |
-| Resources | Documents | `/soon/documents` | — | Soon (P5) |
+| Resources | Documents | `/documents` | `documents.view` | Live |
 | | Assets | `/assets` | `assets.view` | Live |
 | | Subscriptions (vendor/SaaS spend) | `/soon/subscriptions` | `expenses.view` | Soon |
 | Integrations | Integration Marketplace | `/integrations` | `integrations.view` | Live (Available / **Beta** / Soon badges) |
@@ -286,6 +286,7 @@ throttled server-side.
 | Invoices list | `/invoices` | Summary strip: Invoiced / Collected / Outstanding / Overdue (selected period); table with number, client, issue/due dates, total, balance, status |
 | Invoice editor | `/invoices/new`, `/invoices/:id` | Client picker (auto tax mode from client vs company state codes, overridable), project, dates, line items (description, HSN/SAC, qty, rate, discount %, GST rate) with live totals (CGST/SGST or IGST); notes/terms; Save draft / Issue; issued invoices read-only with Record payment and Cancel; disclaimer that GST output requires professional review |
 | Payments | `/payments` | Table of recorded payments; Record payment dialog (invoice, amount ≤ balance, method, reference, date) |
+| Documents | `/documents?folder=<id>`, `?doc=<id>` | Breadcrumb folders and folder cards (rename, delete when empty), search across all folders, table (type icon, name, file name or link host, client / project, last change, size, row menu); upload by button, drop or paste anywhere on the page (full-page drop overlay), add link, new folder. Drawer: image preview, Open (PDF, images) or Download, details, description, versions with notes (upload new, download or delete older), Edit dialog (rename, move, client, project, link address) |
 | Assets | `/assets`, `?asset=<id>` | Cards (total, with people, warranty ending in 30 days, value); filters (search, category, status, holder, warranty); table with tag, asset (category icon, brand and model, paperclip count), holder and since when, status, warranty (amber when ending, struck through when over), cost; CSV export. Drawer: who has it and for how long with *Give to someone* / *Hand over* / *Take back*, details, notes, photos and documents, handover history; add/edit dialog |
 | Expenses | `/expenses` | Table with category, vendor, amount, project, status, and a paperclip count that opens the receipts viewer; create/edit sheet with receipts (images or PDFs by button, paste or drop); Approve/Reject for `expenses.approve`; category totals |
 | Integrations marketplace | `/integrations` | Category filter + search; tiles with monogram, name, description, capabilities, availability badge (Available / Soon); only Outgoing Webhooks has an active "Set up" button |
