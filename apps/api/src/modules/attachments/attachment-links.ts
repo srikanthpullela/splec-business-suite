@@ -39,14 +39,17 @@ export function toAttachmentDto(auth: AuthContext, row: AttachmentListRow, right
   };
 }
 
-export type AttachmentTarget = { taskId: string } | { expenseId: string };
+export type AttachmentTarget = { taskId: string } | { expenseId: string } | { assetId: string };
 
-/** Links files the current user uploaded while writing a new ticket or expense to it, once it exists. */
+/** Not yet linked to anything: uploaded while a new ticket, expense or asset was being written. */
+export const pendingAttachment = { taskId: null, expenseId: null, assetId: null } as const;
+
+/** Links files the current user uploaded while writing a new ticket, expense or asset to it, once it exists. */
 export async function linkPendingAttachments(tx: Tx, auth: AuthContext, ids: string[] | undefined, target: AttachmentTarget) {
   const unique = [...new Set(ids ?? [])];
   if (!unique.length) return;
   const { count } = await tx.attachment.updateMany({
-    where: { tenantId: auth.tenantId!, id: { in: unique }, uploadedById: auth.membershipId, taskId: null, expenseId: null },
+    where: { tenantId: auth.tenantId!, id: { in: unique }, uploadedById: auth.membershipId, ...pendingAttachment },
     data: target,
   });
   if (count !== unique.length) {

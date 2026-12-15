@@ -333,7 +333,16 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Resources',
     items: [
       soon('documents', 'Documents', FolderOpen, 5, 'Shared files, contracts and project documents.'),
-      soon('assets', 'Assets', MonitorSmartphone, 8, 'Track laptops, licences and company equipment.'),
+      {
+        id: 'assets',
+        label: 'Assets',
+        path: '/assets',
+        icon: MonitorSmartphone,
+        permissions: ['assets.view'],
+        status: 'live',
+        description: 'Laptops, phones, licences and other equipment, and who has them.',
+        keywords: ['equipment', 'laptops', 'inventory', 'devices', 'hardware'],
+      },
       soon(
         'subscriptions',
         'Subscriptions',

@@ -853,20 +853,22 @@ replies. Images never saved into an idea are removed after 7 days.
 
 ## 5c. Attachments
 
-Screenshots on tickets and receipts on expenses. The bytes live in PostgreSQL with the company's data and,
+Screenshots on tickets, receipts on expenses and photos or invoices on assets. The bytes live in PostgreSQL with the company's data and,
 with `idea_images`, count toward its file storage limit.
 
 ```mermaid
 erDiagram
   tasks |o--o{ attachments : "screenshots"
   expenses |o--o{ attachments : "receipts"
+  assets |o--o{ attachments : "photos, invoices"
   memberships |o--o{ attachments : "uploaded by"
 
   attachments {
     uuid id PK
     uuid tenant_id FK
-    uuid task_id FK "at most one of task_id and expense_id (CHECK)"
-    uuid expense_id FK "both null while waiting for a new ticket or expense"
+    uuid task_id FK "at most one of task_id, expense_id and asset_id (CHECK)"
+    uuid expense_id FK
+    uuid asset_id FK "all null while waiting for a new ticket, expense or asset"
     string file_name "cleaned; extension matches the type"
     string content_type "png, jpeg, webp, gif or pdf (sniffed)"
     int size
@@ -876,9 +878,55 @@ erDiagram
   }
 ```
 
-Deleting an expense deletes its receipts (cascade); deleting a ticket (a soft delete) removes the files of the
-ticket and its subtasks in the same transaction. Uploads never linked to a new ticket or expense are removed
-after 24 hours.
+Deleting an expense or an asset deletes its files (cascade); deleting a ticket (a soft delete) removes the files of the
+ticket and its subtasks in the same transaction. Uploads never linked to a new ticket, expense or asset are
+removed after 24 hours.
+
+## 5d. Assets
+
+```mermaid
+erDiagram
+  assets ||--o{ asset_assignments : "handed out"
+  memberships |o--o{ assets : "has (assigned_to_id)"
+  memberships |o--o{ asset_assignments : "holder / given by / taken back by"
+
+  assets {
+    uuid id PK
+    uuid tenant_id FK
+    int number "UK with tenant_id; tag AST-0001; from company_profiles.asset_next_number"
+    string name
+    enum category "LAPTOP, DESKTOP, MONITOR, PHONE, TABLET, ACCESSORY, NETWORKING, FURNITURE, SOFTWARE_LICENSE, VEHICLE, OTHER"
+    enum status "IN_STOCK, ASSIGNED, IN_REPAIR, RETIRED, LOST"
+    string brand
+    string model
+    string serial_number
+    string location
+    date purchase_date
+    decimal purchase_cost
+    string currency
+    string vendor
+    date warranty_until
+    text notes
+    uuid assigned_to_id FK "current holder (set null if the membership is deleted)"
+    date assigned_on
+    uuid created_by_id FK
+  }
+  asset_assignments {
+    uuid id PK
+    uuid tenant_id FK
+    uuid asset_id FK
+    uuid membership_id FK
+    date assigned_on
+    date returned_on "null while they have it; CHECK >= assigned_on"
+    string note
+    string return_note
+    uuid assigned_by_id FK
+    uuid returned_by_id FK
+  }
+```
+
+Deleting an asset deletes its history and files. A handover closes the previous holder's row on the
+handover date and opens a new one.
 
 ## 6. Index strategy
 
@@ -899,7 +947,9 @@ dominant query shape, e.g.:
 | `external_links` | unique `(tenant_id, provider, external_type, external_id, entity_type, entity_id)`; `(tenant_id, entity_type, entity_id)` |
 | `payment_orders` | unique `(tenant_id, gateway, gateway_order_id)`; `(tenant_id, invoice_id)` |
 | `inbound_webhook_events` | unique `(tenant_id, provider, event_id)`; `(tenant_id, received_at)` |
-| `attachments` | `(tenant_id, task_id)`; `(tenant_id, expense_id)`; `(tenant_id, created_at)` pending clean-up |
+| `attachments` | `(tenant_id, task_id)`; `(tenant_id, expense_id)`; `(tenant_id, asset_id)`; `(tenant_id, created_at)` pending clean-up |
+| `assets` | unique `(tenant_id, number)`; `(tenant_id, status)`; `(tenant_id, assigned_to_id)` |
+| `asset_assignments` | `(tenant_id, asset_id, assigned_on)`; `(tenant_id, membership_id)` |
 
 ## 7. Planned tables (later phases — not in the schema yet)
 

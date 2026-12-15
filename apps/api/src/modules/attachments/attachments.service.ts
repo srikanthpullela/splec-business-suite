@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ATTACHMENTS_PER_ITEM_MAX, type AttachmentDto, type AttachmentType, type AttachmentUploadQuery } from '@splec/shared';
+import { ATTACHMENTS_PER_ITEM_MAX, assetTag, type AttachmentDto, type AttachmentType, type AttachmentUploadQuery } from '@splec/shared';
 import { AuditService } from '../../core/audit/audit.service';
 import { requireAuth } from '../../core/auth/auth.decorators';
 import type { AuthContext } from '../../core/context/request-context';
@@ -8,10 +8,10 @@ import { assertFound, conflict, forbidden, notFound } from '../../core/errors/ap
 import { cleanFileName, sniffAttachmentType } from '../../core/files/file-types';
 import { assertStorageRoom } from '../../core/files/storage';
 import { DeliveryAccess } from '../delivery/delivery-access';
-import { attachmentListSelect, toAttachmentDto } from './attachment-links';
+import { attachmentListSelect, pendingAttachment, toAttachmentDto } from './attachment-links';
 
 const DAY_MS = 86_400_000;
-/** Files uploaded for a ticket or expense that was never created are removed after this long. */
+/** Files uploaded for a ticket, expense or asset that was never created are removed after this long. */
 const PENDING_TTL_MS = DAY_MS;
 const LOCKED_EXPENSE = new Set(['APPROVED', 'PAID']);
 
@@ -23,9 +23,10 @@ export interface UploadedAttachment {
 type Item =
   | { kind: 'task'; id: string; key: string }
   | { kind: 'expense'; id: string; description: string; status: string; createdById: string | null }
+  | { kind: 'asset'; id: string; number: number; name: string }
   | { kind: 'pending' };
 
-/** Screenshots on tickets and receipts on expenses, stored in the database. */
+/** Screenshots on tickets, receipts on expenses and photos or invoices on assets, stored in the database. */
 @Injectable()
 export class AttachmentsService {
   constructor(
@@ -41,11 +42,13 @@ export class AttachmentsService {
     if (!type) throw new BadRequestException({ message: 'Only images (PNG, JPEG, WebP, GIF) and PDFs can be attached', code: 'UNSUPPORTED_FILE' });
     return this.db.tenant(async (tx) => {
       const tenantId = auth.tenantId!;
-      await tx.attachment.deleteMany({ where: { tenantId, taskId: null, expenseId: null, createdAt: { lt: new Date(Date.now() - PENDING_TTL_MS) } } });
+      await tx.attachment.deleteMany({ where: { tenantId, ...pendingAttachment, createdAt: { lt: new Date(Date.now() - PENDING_TTL_MS) } } });
       const item = await this.itemForUpload(tx, auth, target);
       if (item.kind !== 'pending') {
-        const count = await tx.attachment.count({ where: item.kind === 'task' ? { tenantId, taskId: item.id } : { tenantId, expenseId: item.id } });
-        if (count >= ATTACHMENTS_PER_ITEM_MAX) throw conflict(`A ticket or expense can hold up to ${ATTACHMENTS_PER_ITEM_MAX} files`, 'TOO_MANY_ATTACHMENTS');
+        const count = await tx.attachment.count({
+          where: item.kind === 'task' ? { tenantId, taskId: item.id } : item.kind === 'expense' ? { tenantId, expenseId: item.id } : { tenantId, assetId: item.id },
+        });
+        if (count >= ATTACHMENTS_PER_ITEM_MAX) throw conflict(`A ticket, expense or asset can hold up to ${ATTACHMENTS_PER_ITEM_MAX} files`, 'TOO_MANY_ATTACHMENTS');
       }
       await assertStorageRoom(tx, tenantId, file.buffer.length);
       const row = await tx.attachment.create({
@@ -53,6 +56,7 @@ export class AttachmentsService {
           tenantId,
           taskId: item.kind === 'task' ? item.id : null,
           expenseId: item.kind === 'expense' ? item.id : null,
+          assetId: item.kind === 'asset' ? item.id : null,
           fileName: cleanFileName(file.originalname, type),
           contentType: type,
           size: file.buffer.length,
@@ -66,14 +70,14 @@ export class AttachmentsService {
     });
   }
 
-  /** The file's bytes, for anyone who can see the ticket or the expense (or its uploader, before it is linked). */
+  /** The file's bytes, for anyone who can see the ticket, expense or asset (or its uploader, before it is linked). */
   file(id: string): Promise<{ data: Buffer; contentType: AttachmentType; size: number; fileName: string }> {
     const auth = requireAuth();
     return this.db.tenant(async (tx) => {
       const row = assertFound(
         await tx.attachment.findFirst({
           where: { id, tenantId: auth.tenantId! },
-          select: { data: true, contentType: true, size: true, fileName: true, taskId: true, expenseId: true, uploadedById: true },
+          select: { data: true, contentType: true, size: true, fileName: true, taskId: true, expenseId: true, assetId: true, uploadedById: true },
         }),
         'Attachment',
       );
@@ -81,7 +85,9 @@ export class AttachmentsService {
         ? await this.canSeeTask(tx, auth, row.taskId)
         : row.expenseId
           ? auth.permissions.has('expenses.view')
-          : row.uploadedById === auth.membershipId;
+          : row.assetId
+            ? auth.permissions.has('assets.view')
+            : row.uploadedById === auth.membershipId;
       if (!visible) throw notFound('Attachment');
       return { data: Buffer.from(row.data), contentType: row.contentType as AttachmentType, size: row.size, fileName: row.fileName };
     });
@@ -99,6 +105,7 @@ export class AttachmentsService {
             uploadedById: true,
             task: { select: { id: true, number: true, project: { select: { code: true } } } },
             expense: { select: { id: true, description: true, status: true, createdById: true } },
+            asset: { select: { id: true, number: true, name: true } },
           },
         }),
         'Attachment',
@@ -114,6 +121,9 @@ export class AttachmentsService {
         if (LOCKED_EXPENSE.has(row.expense.status) && !auth.isOwner) {
           throw conflict('Files on approved or paid expenses can only be removed by the company owner', 'EXPENSE_LOCKED');
         }
+      } else if (row.asset) {
+        if (!auth.permissions.has('assets.view')) throw notFound('Attachment');
+        item = { kind: 'asset', ...row.asset };
       } else if (!mine) {
         throw notFound('Attachment');
       }
@@ -145,7 +155,16 @@ export class AttachmentsService {
       if (!auth.permissions.has('expenses.update') && !ownPending) throw forbidden('You cannot add files to this expense');
       return { kind: 'expense', ...expense };
     }
-    if (!auth.permissions.has('tasks.create') && !auth.permissions.has('expenses.create')) throw forbidden('You cannot upload files');
+    if (target.assetId) {
+      if (!auth.permissions.has('assets.view')) throw notFound('Asset');
+      const asset = assertFound(
+        await tx.asset.findFirst({ where: { id: target.assetId, tenantId: auth.tenantId! }, select: { id: true, number: true, name: true } }),
+        'Asset',
+      );
+      if (!auth.permissions.has('assets.manage')) throw forbidden('You cannot add files to this asset');
+      return { kind: 'asset', ...asset };
+    }
+    if (!['tasks.create', 'expenses.create', 'assets.manage'].some((p) => auth.permissions.has(p))) throw forbidden('You cannot upload files');
     return { kind: 'pending' };
   }
 
@@ -160,6 +179,7 @@ export class AttachmentsService {
   /** May delete anyone's files on the item. */
   private rights(auth: AuthContext, item: Item): { manage: boolean; own?: boolean } {
     if (item.kind === 'task') return { manage: auth.permissions.has('tasks.update') };
+    if (item.kind === 'asset') return { manage: auth.permissions.has('assets.manage') };
     if (item.kind === 'expense') {
       const unlocked = !LOCKED_EXPENSE.has(item.status) || auth.isOwner;
       return { manage: auth.permissions.has('expenses.update') && unlocked, own: unlocked };
@@ -178,6 +198,14 @@ export class AttachmentsService {
         entityType: 'expense',
         entityId: item.id,
         summary: verb === 'added' ? `Attached ${fileName} to expense '${item.description}'` : `Removed ${fileName} from expense '${item.description}'`,
+      });
+    } else if (item.kind === 'asset') {
+      const asset = `${assetTag(item.number)} '${item.name}'`;
+      await this.audit.record(tx, {
+        action: verb === 'added' ? 'asset.attachment_added' : 'asset.attachment_removed',
+        entityType: 'asset',
+        entityId: item.id,
+        summary: verb === 'added' ? `Attached ${fileName} to asset ${asset}` : `Removed ${fileName} from asset ${asset}`,
       });
     }
   }

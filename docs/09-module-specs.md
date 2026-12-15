@@ -37,6 +37,7 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 | 23 | Platform Admin | MVP |
 | 24 | Audit & Security | MVP |
 | 25 | Ideas | MVP |
+| 26 | Assets | MVP |
 
 ---
 
@@ -553,7 +554,8 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 
 - **Status:** MVP (plans, 14-day Professional trial, subscription page, plan change recorded,
   employee/project limits, file storage used vs limit: the smaller of the plan's `storageGb` and
-  `FILE_STORAGE_LIMIT_MB`, 500 MB by default, for idea images, ticket screenshots and expense receipts).
+  `FILE_STORAGE_LIMIT_MB`, 500 MB by default, for idea images, ticket screenshots, expense
+  receipts and asset files).
   Payment collection, invoices for Elqyra, dunning, usage metering for integrations: Planned (P8).
 - **Purpose:** Commercialise Elqyra itself — separate from each company's own invoicing.
 - **Frontend screens:** Subscription page (plan, trial countdown, usage vs limits incl. file storage,
@@ -636,3 +638,29 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
   resolve/reopen, edit/delete rules, permissions, 409 on stale edits, image sniffing and limits,
   notifications and director email, tenant isolation); web unit tests for anchoring passages and
   markdown editing.
+
+## 26. Assets
+
+- **Status:** MVP.
+- **Purpose:** Know what equipment the company owns, who has each item and since when, what it cost and
+  when warranties end, so nothing goes missing when people join, move or leave.
+- **Frontend screens:** Assets (left menu, under Resources): cards for total assets, what is with people,
+  warranties ending in 30 days and purchase value; filters (search, category, status, holder, warranty);
+  table with tag, asset, holder, status, warranty and cost; CSV export. Asset drawer (`?asset=<id>`): who
+  has it and for how long, *Give to someone* / *Hand over* / *Take back* (where it goes: stock, repair,
+  retired, lost), details, notes, photos and documents (paste, drop or upload), handover history; add and
+  edit dialog (can give it to someone straight away and attach files).
+- **Backend services:** `AssetsService` (tags from `company_profiles.asset_next_number`, never reused;
+  assignment history; dates in the company's timezone; audit entries for every change). Files go through
+  `AttachmentsService` and count toward the company's file storage (§22).
+- **Database tables:** `assets`, `asset_assignments` (one open row per handed-out asset),
+  `attachments.asset_id`.
+- **API endpoints:** `/assets[/:id]`, `/assets/summary`, `/assets/:id/assign|return`, `/attachments?assetId=`
+  (see [07-api-design.md §2.11c](07-api-design.md#211c-assets)).
+- **Permissions:** `assets.view`, `assets.manage`; Owner and Admin by default
+  (see [05-roles-permissions.md](05-roles-permissions.md#assets)).
+- **Dependencies:** Employees (holders), Attachments, Audit.
+- **External integrations:** none. Planned: reminders before warranties end, an asset section on
+  employee profiles and offboarding checklists.
+- **Tests:** `apps/api/test/assets.e2e-spec.ts` (tags never reused, search and filters, summary, directors
+  only, tenant isolation, handover and return rules and dates, files and their permissions).

@@ -106,6 +106,11 @@ const STATUS_VARIANTS: Record<string, BadgeVariant> = {
   OPEN: 'info',
   WON: 'success',
   LOST: 'danger',
+  // assets (LOST above)
+  IN_STOCK: 'success',
+  ASSIGNED: 'info',
+  IN_REPAIR: 'warning',
+  RETIRED: 'neutral',
 };
 
 export function statusVariant(status: string | null | undefined): BadgeVariant {

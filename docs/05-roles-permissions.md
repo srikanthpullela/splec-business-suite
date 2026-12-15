@@ -17,7 +17,7 @@ flowchart LR
 
 | Concept | Implementation |
 |---|---|
-| Permission | A string key `<resource>.<action>` from `PERMISSION_GROUPS` (73 keys in 16 groups). Unknown keys are rejected (`isPermissionKey`). |
+| Permission | A string key `<resource>.<action>` from `PERMISSION_GROUPS` (75 keys in 17 groups). Unknown keys are rejected (`isPermissionKey`). |
 | Role | `roles` row per tenant: `key`, `name`, `is_system`, `permissions text[]`. Unique `(tenant_id, key)`. |
 | Membership | Exactly one role per membership (`memberships.role_id`). A user can hold different roles in different companies. |
 | System roles | 8 templates seeded for every new company: `owner`, `admin`, `project_manager`, `team_lead`, `employee`, `finance_manager`, `sales_manager`, `client`. |
@@ -122,12 +122,18 @@ The directors' discussion board. Only Owner and Admin (the directors) get `ideas
 and images and edits or deletes **your own**; `ideas.manage` edits or deletes anyone's idea or group
 and deletes any comment (moderation is audited). Comments are only ever edited by their author.
 
+### Assets
+
+Company equipment is for directors too: only Owner and Admin get `assets.*` by default. `assets.view`
+sees every asset, who has it, its history, and its photos and invoices; `assets.manage` adds, edits,
+hands over, takes back, retires and deletes assets and their files.
+
 ## 5. System roles at a glance
 
 | Role | Key | Intended for | # permissions |
 |---|---|---|---|
-| Company Owner | `owner` | Founder; full access incl. subscription & billing | 72 (all except `portal.access`) |
-| Company Admin | `admin` | Operations admin; everything except `subscription.manage` | 71 |
+| Company Owner | `owner` | Founder; full access incl. subscription & billing | 74 (all except `portal.access`) |
+| Company Admin | `admin` | Operations admin; everything except `subscription.manage` | 73 |
 | Project Manager | `project_manager` | Runs assigned projects, milestones, tasks, sprints and releases; approves time; manages portal visibility | 23 |
 | Team Lead | `team_lead` | Coordinates tasks, sprints and releases on assigned projects; approves time | 13 |
 | Employee | `employee` | Works on own tasks; tracks own time | 9 |
@@ -136,7 +142,7 @@ and deletes any comment (moderation is audited). Comments are only ever edited b
 | Client | `client` | External customer — portal only | 1 |
 
 When permissions are added to the catalog, a migration back-fills the **system roles of existing
-companies** with the new template keys (done for the Phase 3–5 keys and the `ideas.*` keys); custom
+companies** with the new template keys (done for the Phase 3–5 keys and the `ideas.*` and `assets.*` keys); custom
 roles are unchanged.
 
 ## 6. Full permission matrix
@@ -220,6 +226,9 @@ the **Roles & Permissions** screen shows the live matrix.
 | `expenses.delete` | Delete expenses | ✅ | ✅ | — | — | — | ✅ | — | — |
 | `expenses.approve` | Approve expenses | ✅ | ✅ | — | — | — | ✅ | — | — |
 | `finance.reports` | View financial reports & KPIs | ✅ | ✅ | — | — | — | ✅ | — | — |
+| **Assets** | |  |  |  |  |  |  |  |  |
+| `assets.view` | View company assets & who has them | ✅ | ✅ | — | — | — | — | — | — |
+| `assets.manage` | Add, edit, assign & retire assets | ✅ | ✅ | — | — | — | — | — | — |
 | **Reports & Analytics** | |  |  |  |  |  |  |  |  |
 | `reports.view` | View reports | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | — |
 | `reports.export` | Export reports | ✅ | ✅ | — | — | — | ✅ | — | — |
@@ -237,7 +246,7 @@ the **Roles & Permissions** screen shows the live matrix.
 | `portal.access` | Access the client portal | — | — | — | — | — | — | — | ✅ |
 | `portal.manage` | Invite clients to the portal & manage what they see | ✅ | ✅ | ✅ | — | — | — | — | — |
 
-Totals: Company Owner 72, Company Admin 71, Project Manager 23, Team Lead 13, Employee 9, Finance Manager 28, Sales Manager 20, Client 1 (of 73)
+Totals: Company Owner 74, Company Admin 73, Project Manager 23, Team Lead 13, Employee 9, Finance Manager 28, Sales Manager 20, Client 1 (of 75)
 
 Notes:
 

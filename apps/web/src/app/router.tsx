@@ -44,6 +44,7 @@ const InvoiceEditorPage = lazy(() => import('@/features/finance/InvoiceEditorPag
 const InvoiceDetailPage = lazy(() => import('@/features/finance/InvoiceDetailPage'));
 const PaymentsPage = lazy(() => import('@/features/finance/PaymentsPage'));
 const ExpensesPage = lazy(() => import('@/features/finance/ExpensesPage'));
+const AssetsPage = lazy(() => import('@/features/assets/AssetsPage'));
 const FinancialReportsPage = lazy(() => import('@/features/finance/FinancialReportsPage'));
 const MarketplacePage = lazy(() => import('@/features/integrations/MarketplacePage'));
 const ConnectedAppsPage = lazy(() => import('@/features/integrations/ConnectedAppsPage'));
@@ -180,6 +181,7 @@ export const appRoutes: RouteObject[] = [
           { path: 'finance/invoices/:id/edit', element: page(InvoiceEditorPage, ['invoices.update']) },
           { path: 'finance/payments', element: page(PaymentsPage, nav('/finance/payments')) },
           { path: 'finance/expenses', element: page(ExpensesPage, nav('/finance/expenses')) },
+          { path: 'assets', element: page(AssetsPage, nav('/assets')) },
           { path: 'finance/reports', element: page(FinancialReportsPage, nav('/finance/reports')) },
           { path: 'finance/quotations', element: page(QuotationsPage, nav('/finance/quotations')) },
           { path: 'finance/quotations/new', element: page(QuotationEditorPage, ['quotations.create']) },

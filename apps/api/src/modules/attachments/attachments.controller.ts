@@ -6,7 +6,7 @@ import { RequireAnyPermission } from '../../core/auth/auth.decorators';
 import { ApiZodQuery, IdParam, ZQuery } from '../../core/validation/zod';
 import { AttachmentsService, type UploadedAttachment } from './attachments.service';
 
-const UPLOADERS = ['tasks.create', 'tasks.update', 'tasks.comment', 'expenses.create', 'expenses.update'] as const;
+const UPLOADERS = ['tasks.create', 'tasks.update', 'tasks.comment', 'expenses.create', 'expenses.update', 'assets.manage'] as const;
 
 @ApiTags('Attachments')
 @Controller('attachments')
@@ -17,7 +17,7 @@ export class AttachmentsController {
   @RequireAnyPermission(...UPLOADERS)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: ATTACHMENT_MAX_BYTES, files: 1, fields: 0 }, defParamCharset: 'utf8' } as never))
   @ApiOperation({
-    summary: `Attach an image or PDF (up to ${ATTACHMENT_MAX_BYTES / 1024 / 1024} MB) to a ticket (taskId) or an expense (expenseId); without either it waits to be linked when the item is created (attachmentIds)`,
+    summary: `Attach an image or PDF (up to ${ATTACHMENT_MAX_BYTES / 1024 / 1024} MB) to a ticket (taskId), an expense (expenseId) or an asset (assetId); without one it waits to be linked when the item is created (attachmentIds)`,
   })
   @ApiConsumes('multipart/form-data')
   @ApiZodQuery(attachmentUploadQuerySchema)
@@ -27,9 +27,9 @@ export class AttachmentsController {
   }
 
   @Get(':id')
-  @RequireAnyPermission('tasks.view_all', 'tasks.view_assigned', 'expenses.view')
+  @RequireAnyPermission('tasks.view_all', 'tasks.view_assigned', 'expenses.view', 'assets.view')
   @Header('Cache-Control', 'private, max-age=31536000, immutable')
-  @ApiOperation({ summary: 'The file, for anyone who can see its ticket or expense' })
+  @ApiOperation({ summary: 'The file, for anyone who can see its ticket, expense or asset' })
   @ApiProduces(...ATTACHMENT_TYPES)
   async get(@IdParam() id: string): Promise<StreamableFile> {
     const file = await this.attachments.file(id);
@@ -43,7 +43,7 @@ export class AttachmentsController {
   @Delete(':id')
   @HttpCode(204)
   @RequireAnyPermission(...UPLOADERS)
-  @ApiOperation({ summary: 'Remove a file (its uploader, or someone who can edit the ticket or expense)' })
+  @ApiOperation({ summary: 'Remove a file (its uploader, or someone who can edit the ticket, expense or asset)' })
   async remove(@IdParam() id: string) {
     await this.attachments.remove(id);
   }

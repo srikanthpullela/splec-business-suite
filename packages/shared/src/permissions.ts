@@ -142,6 +142,14 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: 'assets',
+    label: 'Assets',
+    permissions: [
+      { key: 'assets.view', label: 'View company assets & who has them' },
+      { key: 'assets.manage', label: 'Add, edit, assign & retire assets' },
+    ],
+  },
+  {
     module: 'reports',
     label: 'Reports & Analytics',
     permissions: [

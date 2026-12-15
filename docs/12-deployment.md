@@ -77,7 +77,7 @@ Neon free tier facts (checked December 2026): **no expiry**; per project 1 GB of
 The compute **scales to zero after 5 minutes idle** (can't be disabled on Free). While the Render service is awake the
 outbox polls the database every 2 s, so Neon stays awake too and sleeps about 5 minutes after Render does. Keep the
 compute size at 0.25 CU so the hours last. Files are stored in the database too: images in **Ideas**, screenshots on
-tickets and receipts on expenses. The browser shrinks photos to at most 2000 px first; the API caps each file (5 MB
+tickets, receipts on expenses and photos or invoices on assets. The browser shrinks photos to at most 2000 px first; the API caps each file (5 MB
 for idea images, 10 MB otherwise) and each company's total at `FILE_STORAGE_LIMIT_MB` (500 MB by default). They
 count toward Neon's 1 GB, which every company on the server shares, so lower the limit if several companies use it.
 
@@ -180,7 +180,7 @@ docker run -p 4000:4000 \
 | `REGISTRATION_ENABLED` | | `true` | Self-service company sign-up |
 | `ACCESS_TOKEN_TTL_SECONDS` / `REFRESH_TOKEN_TTL_DAYS` | | `900` / `30` | Session lifetimes |
 | `OUTBOX_POLL_MS` | | `2000` | Event dispatcher poll interval (`0` disables) |
-| `FILE_STORAGE_LIMIT_MB` | | `500` | Most file storage per company (idea images, ticket screenshots, expense receipts), lowered further by a plan with a smaller `storageGb`. Files are stored in the database. |
+| `FILE_STORAGE_LIMIT_MB` | | `500` | Most file storage per company (idea images, ticket screenshots, expense receipts, asset files), lowered further by a plan with a smaller `storageGb`. Files are stored in the database. |
 | `SWAGGER_ENABLED` | | `true` | `/api/docs` |
 
 Company owners and administrators can enable the weekly director summary in **Company settings → Profile**.

@@ -259,6 +259,28 @@ enum ExpenseStatus {
   PAID
 }
 
+enum AssetCategory {
+  LAPTOP
+  DESKTOP
+  MONITOR
+  PHONE
+  TABLET
+  ACCESSORY
+  NETWORKING
+  FURNITURE
+  SOFTWARE_LICENSE
+  VEHICLE
+  OTHER
+}
+
+enum AssetStatus {
+  IN_STOCK
+  ASSIGNED
+  IN_REPAIR
+  RETIRED
+  LOST
+}
+
 enum SubscriptionStatus {
   TRIALING
   ACTIVE
@@ -387,6 +409,8 @@ model Tenant {
   ideaComments      IdeaComment[]
   ideaImages        IdeaImage[]
   attachments       Attachment[]
+  assets            Asset[]
+  assetAssignments  AssetAssignment[]
 
   @@map("tenants")
 }
@@ -535,6 +559,7 @@ model CompanyProfile {
   invoiceNextNumber    Int          @default(1) @map("invoice_next_number")
   quotePrefix          String       @default("QT") @map("quote_prefix")
   quoteNextNumber      Int          @default(1) @map("quote_next_number")
+  assetNextNumber      Int          @default(1) @map("asset_next_number")
   brandColor           String?      @map("brand_color")
   settings             Json         @default("{}")
   weeklyDirectorEmailEnabledAt DateTime? @map("weekly_director_email_enabled_at") @db.Timestamptz(3)
@@ -629,6 +654,11 @@ model Membership {
   ideaResolutions    IdeaComment[]    @relation("IdeaCommentResolver")
   ideaImages         IdeaImage[]      @relation("IdeaImageUploader")
   attachments        Attachment[]     @relation("AttachmentUploader")
+  assetsHeld         Asset[]          @relation("AssetHolder")
+  assetsCreated      Asset[]          @relation("AssetCreator")
+  assetAssignments   AssetAssignment[] @relation("AssetAssignee")
+  assetHandovers     AssetAssignment[] @relation("AssetAssignedBy")
+  assetReturns       AssetAssignment[] @relation("AssetReturnedBy")
 
   @@unique([tenantId, userId])
   @@index([userId])
@@ -1787,6 +1817,7 @@ model Attachment {
   tenantId     String   @map("tenant_id") @db.Uuid
   taskId       String?  @map("task_id") @db.Uuid
   expenseId    String?  @map("expense_id") @db.Uuid
+  assetId      String?  @map("asset_id") @db.Uuid
   fileName     String   @map("file_name")
   contentType  String   @map("content_type")
   size         Int
@@ -1797,10 +1828,73 @@ model Attachment {
   tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   task       Task?       @relation(fields: [taskId], references: [id], onDelete: Cascade)
   expense    Expense?    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  asset      Asset?      @relation(fields: [assetId], references: [id], onDelete: Cascade)
   uploadedBy Membership? @relation("AttachmentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
 
   @@index([tenantId, taskId])
   @@index([tenantId, expenseId])
+  @@index([tenantId, assetId])
   @@index([tenantId, createdAt])
   @@map("attachments")
+}
+
+/// Company equipment: laptops, phones, licences… Tagged AST-0001 per company (number), with who has it.
+model Asset {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  tenantId      String        @map("tenant_id") @db.Uuid
+  number        Int
+  name          String
+  category      AssetCategory
+  status        AssetStatus   @default(IN_STOCK)
+  brand         String?
+  model         String?
+  serialNumber  String?       @map("serial_number")
+  location      String?
+  purchaseDate  DateTime?     @map("purchase_date") @db.Date
+  purchaseCost  Decimal?      @map("purchase_cost") @db.Decimal(14, 2)
+  currency      String        @default("INR")
+  vendor        String?
+  warrantyUntil DateTime?     @map("warranty_until") @db.Date
+  notes         String?
+  assignedToId  String?       @map("assigned_to_id") @db.Uuid
+  assignedOn    DateTime?     @map("assigned_on") @db.Date
+  createdById   String?       @map("created_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignedTo  Membership?       @relation("AssetHolder", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy   Membership?       @relation("AssetCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  assignments AssetAssignment[]
+  attachments Attachment[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([tenantId, assignedToId])
+  @@map("assets")
+}
+
+/// Who had an asset and when. The open row (no returned_on) matches assets.assigned_to_id.
+model AssetAssignment {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  assetId      String    @map("asset_id") @db.Uuid
+  membershipId String?   @map("membership_id") @db.Uuid
+  assignedOn   DateTime  @map("assigned_on") @db.Date
+  returnedOn   DateTime? @map("returned_on") @db.Date
+  note         String?
+  returnNote   String?   @map("return_note")
+  assignedById String?   @map("assigned_by_id") @db.Uuid
+  returnedById String?   @map("returned_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  asset      Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  member     Membership? @relation("AssetAssignee", fields: [membershipId], references: [id], onDelete: SetNull)
+  assignedBy Membership? @relation("AssetAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+  returnedBy Membership? @relation("AssetReturnedBy", fields: [returnedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, assetId, assignedOn])
+  @@index([tenantId, membershipId])
+  @@map("asset_assignments")
 }

@@ -144,6 +144,8 @@ gateway refunds, e-invoicing and the compliance review remain.
 | **GitHub connector (Beta):** fine-grained personal access token; repository ↔ project links; signed webhooks (`X-Hub-Signature-256`, de-duplicated); commits / PRs linked to tasks by key; workflow runs shown as CI status. Elqyra never triggers deployments | ✅ Beta |
 | **Jira Cloud connector (Beta):** site + email + API token; import projects & issues with de-duplication via `external_links`; incremental re-sync; 429 retry with `Retry-After` | ✅ Beta |
 | **Ideas:** directors' discussion board: markdown ideas with images in groups, Word-style comment threads on selected passages (reply, resolve, reopen), discussion, notifications and director email alerts | ✅ |
+| **Attachments:** screenshots and PDFs on tickets (paste, drop or upload), receipts on expenses, shared per-company file storage limit | ✅ |
+| **Assets:** directors' equipment register with tags, holders, handovers and returns, warranty alerts, value, photos and invoices | ✅ |
 | GitHub App / OAuth and Jira OAuth 2.0 (3LO) | ⬜ |
 | Two-way Jira sync; GitLab / Bitbucket | ⬜ |
 | Deployment tracking (records only) | ⬜ |

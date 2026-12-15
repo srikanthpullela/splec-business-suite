@@ -22,3 +22,4 @@ export * from './schemas/connectors';
 export * from './schemas/portal';
 export * from './schemas/ideas';
 export * from './schemas/attachments';
+export * from './schemas/assets';

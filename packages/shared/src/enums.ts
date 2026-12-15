@@ -151,6 +151,24 @@ export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 export const EXPENSE_STATUSES = e(['SUBMITTED', 'APPROVED', 'REJECTED', 'PAID'] as const);
 export type ExpenseStatus = (typeof EXPENSE_STATUSES)[number];
 
+export const ASSET_CATEGORIES = e([
+  'LAPTOP',
+  'DESKTOP',
+  'MONITOR',
+  'PHONE',
+  'TABLET',
+  'ACCESSORY',
+  'NETWORKING',
+  'FURNITURE',
+  'SOFTWARE_LICENSE',
+  'VEHICLE',
+  'OTHER',
+] as const);
+export type AssetCategory = (typeof ASSET_CATEGORIES)[number];
+
+export const ASSET_STATUSES = e(['IN_STOCK', 'ASSIGNED', 'IN_REPAIR', 'RETIRED', 'LOST'] as const);
+export type AssetStatus = (typeof ASSET_STATUSES)[number];
+
 export const SUBSCRIPTION_STATUSES = e(['TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELLED', 'EXPIRED'] as const);
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 

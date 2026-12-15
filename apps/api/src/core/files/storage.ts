@@ -6,7 +6,7 @@ import type { Tx } from '../db/db.service';
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
 
-// Uploaded files (images in ideas, attachments on tickets and expenses) are stored in PostgreSQL, so
+// Uploaded files (images in ideas, attachments on tickets, expenses and assets) are stored in PostgreSQL, so
 // each company's total is capped: its plan's storage limit, but never more than this server allows
 // (FILE_STORAGE_LIMIT_MB, 500 MB by default, since the free database holds 1 GB for everything).
 

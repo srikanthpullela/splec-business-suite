@@ -2,14 +2,14 @@ import { ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES, type AttachmentDto } from '@spl
 import { api, ApiError } from '@/lib/api';
 import { primeProtectedObjectUrl, shrinkImage } from '@/lib/files';
 
-export type AttachmentTarget = { taskId: string } | { expenseId: string };
+export type AttachmentTarget = { taskId: string } | { expenseId: string } | { assetId: string };
 
 export function isAttachable(file: File) {
   return (ATTACHMENT_TYPES as readonly string[]).includes(file.type);
 }
 
 /**
- * Uploads a screenshot, photo or PDF onto a ticket or expense, or (without a target) for one that is
+ * Uploads a screenshot, photo or PDF onto a ticket, expense or asset, or (without a target) for one that is
  * still being written; pass the returned ids as `attachmentIds` when creating it. Images are shrunk first.
  */
 export async function uploadAttachment(file: File, target?: AttachmentTarget): Promise<AttachmentDto> {

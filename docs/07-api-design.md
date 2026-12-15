@@ -145,7 +145,7 @@ Permission column notation (matches `apps/api/src/core/auth/auth.decorators.ts`)
 | Method | Path | Permission | Status |
 |---|---|---|---|
 | GET | `/roles` | `roles.view` | MVP |
-| GET | `/roles/permissions` | `roles.view` | MVP — catalog (`PERMISSION_GROUPS`, 73 keys) |
+| GET | `/roles/permissions` | `roles.view` | MVP — catalog (`PERMISSION_GROUPS`, 75 keys) |
 | POST | `/roles` | `roles.manage` | MVP |
 | PATCH | `/roles/:id` | `roles.manage` | MVP — owner role immutable |
 | DELETE | `/roles/:id` | `roles.manage` | MVP — custom & unused only |
@@ -392,16 +392,36 @@ notes say "author", others need `ideas.manage` (`403 IDEA_EDIT_FORBIDDEN` / `IDE
 
 ### 2.11b Attachments
 
-Screenshots on tickets and receipts on expenses (staff only; the client portal never shows them). Files are
-stored in PostgreSQL with the company's data (`attachments`, forced RLS). Together with idea images they count
+Screenshots on tickets, receipts on expenses, and photos, invoices and warranty cards on assets (staff only; the
+client portal never shows them). Files are stored in PostgreSQL with the company's data (`attachments`, forced RLS). Together with idea images they count
 toward the company's **file storage**: the smaller of `FILE_STORAGE_LIMIT_MB` (500 MB by default) and the plan's
 `storageGb`. An upload that would go over it gets `413 STORAGE_FULL`.
 
 | Method | Path | Permission | Status |
 |---|---|---|---|
-| POST | `/attachments?taskId=` · `?expenseId=` | any of `tasks.create`, `tasks.update`, `tasks.comment`, `expenses.create`, `expenses.update` | MVP — multipart `file`; PNG, JPEG, WebP, GIF or PDF judged by the bytes (`400 UNSUPPORTED_FILE`), ≤ 10 MB (`413`), up to 30 per item (`409 TOO_MANY_ATTACHMENTS`). A ticket needs `tasks.update` or `tasks.comment` and must be visible to the uploader; an expense needs `expenses.update`, or `expenses.create` for one's own expense until it is approved. Without either id the file waits (visible only to its uploader, removed after 24 h) for the new item's `attachmentIds` (`400 INVALID_ATTACHMENT` for anyone else's). Tickets record `ATTACHMENT_ADDED` in their activity; expenses write `expense.attachment_added` to the audit log |
-| GET | `/attachments/:id` | any of `tasks.view_all`, `tasks.view_assigned`, `expenses.view` | MVP — the file, for anyone who can see its ticket or expense (`404` otherwise); `Content-Disposition: inline` with the original name, `Cache-Control: private, max-age=31536000, immutable`; the web app fetches it with the bearer token |
-| DELETE | `/attachments/:id` | as for upload | MVP — the uploader or a ticket editor (`403 ATTACHMENT_DELETE_FORBIDDEN`) or expense editor; receipts on approved or paid expenses only by the company owner (`409 EXPENSE_LOCKED`). Deleting a ticket or an expense deletes its files |
+| POST | `/attachments?taskId=` · `?expenseId=` · `?assetId=` | any of `tasks.create`, `tasks.update`, `tasks.comment`, `expenses.create`, `expenses.update`, `assets.manage` | MVP — multipart `file`; PNG, JPEG, WebP, GIF or PDF judged by the bytes (`400 UNSUPPORTED_FILE`), ≤ 10 MB (`413`), up to 30 per item (`409 TOO_MANY_ATTACHMENTS`). A ticket needs `tasks.update` or `tasks.comment` and must be visible to the uploader; an expense needs `expenses.update`, or `expenses.create` for one's own expense until it is approved; an asset needs `assets.manage`. Without an id the file waits (visible only to its uploader, removed after 24 h) for the new item's `attachmentIds` (`400 INVALID_ATTACHMENT` for anyone else's). Tickets record `ATTACHMENT_ADDED` in their activity; expenses and assets write `expense.attachment_added` / `asset.attachment_added` to the audit log |
+| GET | `/attachments/:id` | any of `tasks.view_all`, `tasks.view_assigned`, `expenses.view`, `assets.view` | MVP — the file, for anyone who can see its ticket, expense or asset (`404` otherwise); `Content-Disposition: inline` with the original name, `Cache-Control: private, max-age=31536000, immutable`; the web app fetches it with the bearer token |
+| DELETE | `/attachments/:id` | as for upload | MVP — the uploader or a ticket editor (`403 ATTACHMENT_DELETE_FORBIDDEN`) or expense editor; receipts on approved or paid expenses only by the company owner (`409 EXPENSE_LOCKED`). Deleting a ticket, an expense or an asset deletes its files |
+
+### 2.11c Assets
+
+Company equipment for the directors ([09-module-specs.md §26](09-module-specs.md#26-assets)). Tags
+(`AST-0001`) come from a per-company counter, so a deleted asset's tag is never reused. Assets go to
+active staff members only (`400 INVALID_MEMBER` for client-portal users and other companies' members).
+
+| Method | Path | Permission | Status |
+|---|---|---|---|
+| GET | `/assets?q=&category=&status=&assignedToId=&warranty=&sort=` | `assets.view` | MVP — newest first; `q` searches name, tag (`AST-0002` or `2`), brand, model, serial number, location, vendor and the holder's name; `assignedToId=none` for assets nobody has; `warranty=expiring` (ends within 30 days) or `expired`, counting only assets still owned |
+| GET | `/assets/summary` | `assets.view` | MVP — counts by status and category, purchase value of assets still owned (not retired or lost, company currency), warranties ending within 30 days or over |
+| POST | `/assets` | `assets.manage` | MVP — `{ name, category, status?, brand?, model?, serialNumber?, location?, purchaseDate?, purchaseCost?, currency?, vendor?, warrantyUntil?, notes?, assignedToId?, attachmentIds? }`; with `assignedToId` it starts with that person (history row from today); `status` is `IN_STOCK`, `IN_REPAIR`, `RETIRED` or `LOST` |
+| GET | `/assets/:id` | `assets.view` | MVP — with `assignments` (newest first) and `attachments` |
+| PATCH | `/assets/:id` | `assets.manage` | MVP — any field above except the holder and files; changing `status` while someone has it: `409 ASSET_ASSIGNED` |
+| DELETE | `/assets/:id` | `assets.manage` | MVP — deletes its history and files (retire it to keep the record) |
+| POST | `/assets/:id/assign` | `assets.manage` | MVP — `{ membershipId, assignedOn?, note? }`; ends the current holder's assignment on that date (a handover); `409 ALREADY_ASSIGNED`, `409 ASSET_UNAVAILABLE` (retired or lost), `400 INVALID_DATE` (before the current holder got it) |
+| POST | `/assets/:id/return` | `assets.manage` | MVP — `{ status = IN_STOCK, returnedOn?, note? }`; `409 NOT_ASSIGNED` |
+
+Every change is in the audit log (`asset.created`, `asset.updated`, `asset.deleted`, `asset.assigned`,
+`asset.returned`, `asset.attachment_added`, `asset.attachment_removed`).
 
 ### 2.12 Integrations & webhooks
 

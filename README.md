@@ -16,9 +16,10 @@ Its first customer is **Elqyra** itself; it is built to be sold to businesses ev
 |---|---|
 | Accounts & companies | Company registration & onboarding, login, email verification, password reset, TOTP two-factor auth, rotating refresh sessions with reuse detection, account lockout, company switcher, create additional companies, invitations by secure link |
 | Multi-tenancy | Shared schema + `tenant_id` everywhere + **PostgreSQL Row-Level Security (forced)** + app-level scoping, verified by e2e isolation tests |
-| Roles & permissions | 73 granular permissions, 8 system roles (Owner, Admin, Project Manager, Team Lead, Employee, Finance, Sales, Client) + custom roles, permission-matrix editor, menu filtered by permission |
+| Roles & permissions | 75 granular permissions, 8 system roles (Owner, Admin, Project Manager, Team Lead, Employee, Finance, Sales, Client) + custom roles, permission-matrix editor, menu filtered by permission |
 | Dashboard | Live KPIs, finance/project/task/workload/client charts, deadlines, alerts, quick actions, per-user customizable widgets |
 | Ideas | Directors' discussion board: ideas written in markdown with images (paste or drop), organised in groups; select any passage to ask a question or comment on it, Word-style (threads with replies, resolve and reopen); a discussion below each idea; in-app notifications and director email alerts |
+| Assets | Directors' register of laptops, phones, licences and other equipment: tags (`AST-0001`), who has what and since when, handovers and returns with history, warranty alerts, purchase value, photos and invoices, CSV export |
 | CRM | Configurable pipeline Kanban, leads, activities/communication history, follow-ups, lead → client conversion without duplicates, analytics |
 | Clients | Clients, contacts, GSTIN/state, outstanding balances, activity |
 | Projects & delivery | Projects with health scoring, members, milestones; Jira-style tasks/bugs/stories with keys (e.g. `ZER-12`), Kanban (the default view), backlog, comments, activity, dependencies, screenshots and PDFs on tickets (paste, drop or upload) |
