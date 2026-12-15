@@ -12,7 +12,7 @@ describe('MailService required delivery', () => {
     NODE_ENV: 'test', PORT: 4000, APP_URL: 'http://localhost:5173', CORS_ORIGINS: 'http://localhost:5173',
     DATABASE_URL: 'postgresql://localhost/test', JWT_ACCESS_SECRET: 'x'.repeat(32), ENCRYPTION_KEY: 'x'.repeat(32),
     ACCESS_TOKEN_TTL_SECONDS: 900, REFRESH_TOKEN_TTL_DAYS: 30, SMTP_URL: 'smtp://localhost',
-    MAIL_FROM: 'Elqyra <mail@example.com>', OUTBOX_POLL_MS: 2000, FILE_STORAGE_LIMIT_MB: 500, LOG_EMAILS: false,
+    MAIL_FROM: 'Elqyra <mail@example.com>', OUTBOX_POLL_MS: 2000, FILE_STORAGE_LIMIT_MB: 500, DATABASE_STORAGE_LIMIT_MB: 1024, LOG_EMAILS: false,
     DEMO_LOGIN_ENABLED: false, DEMO_LOGIN_EMAIL: 'demo@example.com', REGISTRATION_ENABLED: true, SWAGGER_ENABLED: false,
   };
   const actual = jest.requireActual<typeof import('nodemailer')>('nodemailer');

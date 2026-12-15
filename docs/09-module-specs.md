@@ -572,7 +572,9 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
   Payment collection, invoices for Elqyra, dunning, usage metering for integrations: Planned (P8).
 - **Purpose:** Commercialise Elqyra itself — separate from each company's own invoicing.
 - **Frontend screens:** Subscription page (plan, trial countdown, usage vs limits incl. file storage,
-  plan cards).
+  a *File storage* panel: what is left of the one allowance the whole company shares, by area and by
+  person, plan cards). Documents shows the storage left above its list; the platform overview shows the
+  whole database's size against `DATABASE_STORAGE_LIMIT_MB`.
 - **Backend services:** `SubscriptionService`, `PlanLimitsService` (checks before create),
   `TrialJob` (trial end → status update + notifications); Planned `SaaSBillingService`
   (Razorpay Subscriptions / Stripe Billing), dunning.

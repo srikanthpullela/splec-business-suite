@@ -6,6 +6,9 @@ import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/ui/stat-card';
+import { Database } from 'lucide-react';
+import { formatBytes } from '@/lib/files';
+import { UsageMeter } from '@/features/admin/subscription/UsageMeter';
 import { StatusBadge } from '@/components/ui/badge';
 import { formatCurrency, formatNumber } from '@/lib/utils';
 import { usePlatformOverview } from './api';
@@ -41,6 +44,25 @@ export default function PlatformOverviewPage() {
         <StatCard label="Churned" icon={TrendingDown} loading={loading} value={formatNumber(d?.churned ?? 0)} hint="Cancelled subscriptions" />
         <StatCard label="Users" icon={Users} loading={loading} value={formatNumber(d?.totalUsers ?? 0)} hint="All user accounts" />
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Database storage</CardTitle>
+          <CardDescription>The whole database: every company&apos;s records and files. Neon&apos;s free plan holds 1 GB; set DATABASE_STORAGE_LIMIT_MB if the plan changes.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading || !d ? (
+            <Skeleton className="h-10" />
+          ) : (
+            <UsageMeter
+              label="Used"
+              icon={Database}
+              format={formatBytes}
+              meter={{ used: d.database.used, limit: d.database.limit, note: `${formatBytes(d.database.files)} of it is uploaded files (documents, images, attachments) across all companies. Each company can store up to its own file limit.` }}
+            />
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

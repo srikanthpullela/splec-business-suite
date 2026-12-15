@@ -16,6 +16,7 @@ import { useAuth } from '@/lib/auth';
 import { downloadProtectedFile, filesFrom, formatBytes } from '@/lib/files';
 import { useDebouncedValue, useListParams } from '@/lib/hooks';
 import { cn, formatDate } from '@/lib/utils';
+import { StorageSummary } from '@/features/admin/subscription/StoragePanel';
 import { uploadDocument, useDeleteDocument, useDeleteFolder, useDocumentFolders, useDocuments, useDocumentsChanged } from './api';
 import { FolderDialog, LinkDialog } from './components/DocumentDialogs';
 import { DocumentDrawer, openDocumentFile, useDocumentDrawer } from './components/DocumentDrawer';
@@ -188,6 +189,8 @@ export default function DocumentsPage() {
           <Input aria-label="Search documents" placeholder="Search all documents…" leading={<Search className="size-4" />} value={search} onChange={(e) => setSearchInput(e.target.value)} />
         </div>
       </div>
+
+      <StorageSummary className="mb-4" />
 
       {!searching && (folders.isLoading || children.length > 0) && (
         <ul className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Folders">

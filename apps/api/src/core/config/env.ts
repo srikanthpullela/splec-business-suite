@@ -22,6 +22,8 @@ const envSchema = z.object({
   OUTBOX_POLL_MS: z.coerce.number().int().min(0).default(2000),
   /** Most file storage (uploaded images and attachments, kept in the database) one company may use. */
   FILE_STORAGE_LIMIT_MB: z.coerce.number().int().min(1).default(500),
+  /** Size of the database plan (Neon free: 1 GB); only shown on the platform overview. */
+  DATABASE_STORAGE_LIMIT_MB: z.coerce.number().int().min(1).default(1024),
   LOG_EMAILS: bool,
   DEMO_LOGIN_ENABLED: bool,
   DEMO_LOGIN_EMAIL: z.string().default('demo@demo.elqyra.com'),

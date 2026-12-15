@@ -4,13 +4,15 @@ import {
   type PlanDto,
   type PlanLimitViolation,
   type PlanLimits,
+  type StorageUsageDto,
   type SubscriptionDto,
 } from '@splec/shared';
+import { memberInclude, toMemberRef } from '../../../common/members';
 import { AuditService } from '../../../core/audit/audit.service';
 import { requireAuth } from '../../../core/auth/auth.decorators';
 import { Db, type Tx } from '../../../core/db/db.service';
 import { assertFound, notFound } from '../../../core/errors/app-errors';
-import { formatBytes, storageLimitBytes, storageUsedBytes } from '../../../core/files/storage';
+import { formatBytes, storageBreakdown, storageLimit, storageLimitBytes, storageUsedBytes } from '../../../core/files/storage';
 import { isFreePlan, planLimits, toPlanDto } from './plan.mapper';
 
 const DAY_MS = 86_400_000;
@@ -60,6 +62,28 @@ export class SubscriptionService {
     return (Object.keys(RESOURCE_LABELS) as (keyof PlanLimits)[])
       .filter((k) => limits[k] !== null && usage[k] > (limits[k] as number))
       .map((k) => ({ resource: k, used: usage[k], limit: limits[k] as number }));
+  }
+
+  /** The company's file storage: used and left, by area and by person (shared by everyone, not per person). */
+  storage(): Promise<StorageUsageDto> {
+    const auth = requireAuth();
+    return this.db.tenant(async (tx) => {
+      const tenantId = auth.tenantId!;
+      const [limit, { byArea, byUploader }] = await Promise.all([storageLimit(tx, tenantId), storageBreakdown(tx, tenantId)]);
+      const used = byArea.reduce((n, a) => n + a.bytes, 0);
+      const top = byUploader.slice(0, 10);
+      const ids = top.map((u) => u.membershipId).filter((id): id is string => !!id);
+      const members = new Map((await tx.membership.findMany({ where: { tenantId, id: { in: ids } }, include: memberInclude })).map((m) => [m.id, toMemberRef(m)]));
+      return {
+        used,
+        limit: limit.bytes,
+        left: Math.max(0, limit.bytes - used),
+        limitSource: limit.source,
+        planLimit: limit.planBytes,
+        byArea,
+        byPerson: top.map((u) => ({ member: (u.membershipId && members.get(u.membershipId)) || null, bytes: u.bytes, files: u.files })),
+      };
+    });
   }
 
   get(): Promise<SubscriptionDto> {

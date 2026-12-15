@@ -326,6 +326,8 @@ describe('Platform: integrations, webhooks, subscription, super admin (e2e)', ()
       expect(res.body.newTenantsByMonth).toHaveLength(12);
       expect(res.body.newTenantsByMonth[11].count).toBeGreaterThanOrEqual(4);
       expect(res.body.mrrEstimate.label).toMatch(/Estimate/);
+      expect(res.body.database).toMatchObject({ limit: 1024 * 1024 * 1024 });
+      expect(res.body.database.used).toBeGreaterThan(res.body.database.files);
       expect(res.body.totalUsers).toBeGreaterThanOrEqual(4);
     });
 

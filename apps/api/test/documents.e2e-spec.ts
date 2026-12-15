@@ -140,4 +140,14 @@ describe('Documents (e2e)', () => {
       await app.get(Db).tenant((tx) => tx.attachment.delete({ where: { id: filler.id } }), { tenantId: owner.tenantId });
     }
   });
+
+  it('shows the shared storage left, by area and by person, to directors', async () => {
+    const usage = (await owner.as('get', '/api/v1/subscription').expect(200)).body.usage.storage;
+    const res = await reader.as('get', '/api/v1/subscription/storage').expect(200);
+    expect(res.body).toMatchObject({ used: usage.used, limit: 500 * 1024 * 1024, left: 500 * 1024 * 1024 - usage.used, limitSource: 'server', planLimit: 50 * 1024 ** 3 });
+    expect(res.body.byArea.map((a: { area: string }) => a.area).sort()).toEqual(['assets', 'documents', 'expenses', 'ideas', 'tickets', 'unsaved']);
+    expect(res.body.byArea[0]).toMatchObject({ area: 'documents', bytes: usage.used });
+    expect(res.body.byPerson).toEqual([expect.objectContaining({ member: expect.objectContaining({ membershipId: owner.membershipId }), bytes: usage.used })]);
+    await employee.as('get', '/api/v1/subscription/storage').expect(403);
+  });
 });

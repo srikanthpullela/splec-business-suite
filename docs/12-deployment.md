@@ -181,6 +181,7 @@ docker run -p 4000:4000 \
 | `ACCESS_TOKEN_TTL_SECONDS` / `REFRESH_TOKEN_TTL_DAYS` | | `900` / `30` | Session lifetimes |
 | `OUTBOX_POLL_MS` | | `2000` | Event dispatcher poll interval (`0` disables) |
 | `FILE_STORAGE_LIMIT_MB` | | `500` | Most file storage per company (documents, idea images, ticket screenshots, expense receipts, asset files), lowered further by a plan with a smaller `storageGb`. Files are stored in the database. |
+| `DATABASE_STORAGE_LIMIT_MB` | | `1024` | Size of the database plan (Neon free: 1 GB). Only shown on the platform overview's *Database storage* meter. |
 | `SWAGGER_ENABLED` | | `true` | `/api/docs` |
 
 Company owners and administrators can enable the weekly director summary in **Company settings → Profile**.

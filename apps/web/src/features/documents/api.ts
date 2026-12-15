@@ -11,6 +11,7 @@ import {
 } from '@splec/shared';
 import { api, ApiError } from '@/lib/api';
 import { formatBytes } from '@/lib/files';
+import { subscriptionKeys } from '@/features/admin/subscription/api';
 
 type Params = Record<string, string | number | undefined>;
 
@@ -49,6 +50,8 @@ export function useDocumentsChanged() {
     if (detail) qc.setQueryData(documentKeys.detail(detail.id), detail);
     void qc.invalidateQueries({ queryKey: documentKeys.folders });
     void qc.invalidateQueries({ queryKey: documentKeys.lists });
+    void qc.invalidateQueries({ queryKey: subscriptionKeys.storage });
+    void qc.invalidateQueries({ queryKey: subscriptionKeys.current });
   };
 }
 

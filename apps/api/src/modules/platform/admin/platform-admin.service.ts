@@ -17,6 +17,7 @@ import { money } from '../../../common/serialize';
 import { requireAuth } from '../../../core/auth/auth.decorators';
 import { requestContext } from '../../../core/context/request-context';
 import { Db, type Tx } from '../../../core/db/db.service';
+import { loadEnv } from '../../../core/config/env';
 import { assertFound } from '../../../core/errors/app-errors';
 import { isFreePlan, toPlanDto } from '../subscription/plan.mapper';
 
@@ -105,9 +106,19 @@ export class PlatformAdminService {
         if (s.billingCycle === 'YEARLY' && plan.priceYearly) mrr = mrr.plus(plan.priceYearly.div(12));
         else if (plan.priceMonthly) mrr = mrr.plus(plan.priceMonthly);
       }
+      // The whole database (every company's records and files) and how much of it is uploaded files.
+      const [[database], files] = await Promise.all([
+        tx.$queryRaw<{ size: bigint }[]>`SELECT pg_database_size(current_database())::bigint AS size`,
+        Promise.all([tx.documentVersion.aggregate({ _sum: { size: true } }), tx.ideaImage.aggregate({ _sum: { size: true } }), tx.attachment.aggregate({ _sum: { size: true } })]),
+      ]);
       const tenantsByStatus = Object.fromEntries(byStatus.map((r) => [r.status, r._count._all]));
       return {
         tenants: { total: byStatus.reduce((n, r) => n + r._count._all, 0), byStatus: tenantsByStatus },
+        database: {
+          used: Number(database.size),
+          limit: loadEnv().DATABASE_STORAGE_LIMIT_MB * 1024 * 1024,
+          files: files.reduce((n, f) => n + (f._sum.size ?? 0), 0),
+        },
         newTenantsByMonth: months,
         subscriptions: {
           byPlan: plans.map((p) => ({ planKey: p.key, planName: p.name, count: byPlan.get(p.id) ?? 0 })),

@@ -3,6 +3,7 @@ import { DOMAIN_EVENTS } from '../events';
 import { BILLING_CYCLES, SUBSCRIPTION_STATUSES, TENANT_STATUSES, type BillingCycle, type IntegrationStatus, type SubscriptionStatus } from '../enums';
 import type { IntegrationProvider } from '../integrations';
 import { PLAN_KEYS, type PlanKey, type PlanLimits } from '../plans';
+import type { MemberRef } from '../types';
 import { listQuerySchema } from './common';
 
 // Zod schemas + DTOs for the platform module (integrations, webhooks, subscription, super admin).
@@ -193,9 +194,29 @@ export interface SubscriptionDto {
     employees: UsageMeter;
     projects: UsageMeter;
     integrations: UsageMeter;
-    /** Bytes of uploaded files (idea images, attachments) against the company's file storage limit. */
+    /** Bytes of uploaded files (documents, idea images, attachments) against the company's file storage limit. */
     storage: UsageMeter;
   };
+}
+
+/** Where a company's stored files are. `unsaved`: uploads for a ticket, expense or asset never saved (removed after a day). */
+export const STORAGE_AREAS = ['documents', 'ideas', 'tickets', 'expenses', 'assets', 'unsaved'] as const;
+export type StorageArea = (typeof STORAGE_AREAS)[number];
+
+/** The company's file storage: one allowance shared by everyone in the company, not per person. */
+export interface StorageUsageDto {
+  used: number;
+  limit: number;
+  /** Bytes still free (0 when full). */
+  left: number;
+  /** `server` when this server allows less than the plan includes (FILE_STORAGE_LIMIT_MB); `plan` otherwise. */
+  limitSource: 'server' | 'plan';
+  /** What the plan includes, in bytes; null = unlimited. */
+  planLimit: number | null;
+  /** Every area, largest first. */
+  byArea: { area: StorageArea; bytes: number; files: number }[];
+  /** Who uploaded the files, largest first (top 10); `member` is null for people no longer in the company. */
+  byPerson: { member: MemberRef | null; bytes: number; files: number }[];
 }
 
 export interface PlanLimitViolation {
@@ -255,6 +276,8 @@ export interface PlatformOverviewDto {
   trialsExpiringIn7Days: number;
   churned: number;
   totalUsers: number;
+  /** The whole database (every company's records and files), against DATABASE_STORAGE_LIMIT_MB. */
+  database: { used: number; limit: number | null; files: number };
 }
 
 export interface PlatformTenantDto {

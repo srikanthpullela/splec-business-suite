@@ -474,6 +474,7 @@ Every change is in the audit log (`document.uploaded`, `document.link_added`, `d
 
 | Method | Path | Permission | Status |
 |---|---|---|---|
+| GET | `/subscription/storage` | `subscription.view` \| `documents.view` | MVP — the company's file storage (one allowance shared by everyone): `used`, `left`, `limit`, `limitSource` (`plan` or `server`), `planLimit`, `byArea` (documents, ideas, tickets, expenses, assets, unsaved uploads) and `byPerson` (top 10 uploaders) |
 | GET | `/subscription` | `subscription.view` | MVP — plan, status, trial end, usage vs limits (client portal users don't count as seats); `usage.storage` is file storage in bytes |
 | GET | `/plans` | Auth (no company) | MVP — public plans |
 | POST | `/subscription/change-plan` | `subscription.manage` | MVP — records the plan change; paid plans return `402 PAYMENT_REQUIRED` until SaaS billing ships (P8) |

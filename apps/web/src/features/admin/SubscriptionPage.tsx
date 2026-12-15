@@ -16,6 +16,7 @@ import { useAuth } from '@/lib/auth';
 import { formatBytes } from '@/lib/files';
 import { cn, formatCurrency, formatDate } from '@/lib/utils';
 import { useChangePlan, usePlans, useSubscription } from './subscription/api';
+import { StoragePanel } from './subscription/StoragePanel';
 import { UsageMeter } from './subscription/UsageMeter';
 
 const CONTACT_EMAIL = 'info@elqyra.com';
@@ -140,6 +141,8 @@ export default function SubscriptionPage() {
           </CardContent>
         </Card>
       </div>
+
+      <StoragePanel />
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">

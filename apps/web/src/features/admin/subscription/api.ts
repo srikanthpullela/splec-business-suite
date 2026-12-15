@@ -1,9 +1,11 @@
+import type { StorageUsageDto } from '@splec/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ChangePlanInput, PlanDto, SubscriptionDto } from '@splec/shared';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 export const subscriptionKeys = {
+  storage: ['subscription', 'storage'] as const,
   plans: ['plans'] as const,
   current: ['subscription'] as const,
 };
@@ -27,4 +29,9 @@ export function useChangePlan() {
       await refreshSession().catch(() => null);
     },
   });
+}
+
+/** The company's file storage in detail (directors). */
+export function useStorageUsage() {
+  return useQuery({ queryKey: subscriptionKeys.storage, queryFn: ({ signal }) => api.get<StorageUsageDto>('/subscription/storage', { signal }) });
 }
