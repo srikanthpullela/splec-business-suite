@@ -25,6 +25,7 @@ import type { AuthContext } from '../../core/context/request-context';
 import { Db, type Tx } from '../../core/db/db.service';
 import { assertFound, conflict, forbidden, notFound } from '../../core/errors/app-errors';
 import { EventsService } from '../../core/events/events.service';
+import { attachmentListSelect, attachmentOrder, linkPendingAttachments, toAttachmentDto } from '../attachments/attachment-links';
 import { DeliveryAccess, badRef, todayUtc } from './delivery-access';
 import { taskInclude, taskKey, taskRefSelect, toTaskDto, toTaskRef, type TaskRow } from './mappers';
 
@@ -171,6 +172,7 @@ export class TasksService {
         },
       });
       if (task.assigneeId) await this.access.ensureProjectMember(tx, tenantId, project, task.assigneeId);
+      await linkPendingAttachments(tx, auth, input.attachmentIds, { taskId: task.id });
       const key = taskKey(project.code, number);
       await this.activity(tx, auth, task.id, 'CREATED', { key, status: task.status });
       if (sprint) await this.activity(tx, auth, task.id, 'UPDATED', {
@@ -227,6 +229,8 @@ export class TasksService {
       const now = new Date();
       await tx.task.update({ where: { id }, data: { deletedAt: now } });
       const sub = await tx.task.updateMany({ where: { tenantId: auth.tenantId!, parentId: id, deletedAt: null }, data: { deletedAt: now } });
+      // Deleted tickets cannot be restored, so their files stop taking up the company's storage.
+      await tx.attachment.deleteMany({ where: { tenantId: auth.tenantId!, task: { OR: [{ id }, { parentId: id }] } } });
       await this.audit.record(tx, {
         action: 'task.deleted',
         entityType: 'task',
@@ -411,10 +415,11 @@ export class TasksService {
     const t = await tx.task.findFirst({ where: { id, tenantId: auth.tenantId!, deletedAt: null }, include: detailInclude });
     if (!t) throw notFound('Task');
     const live = { deletedAt: null, project: { deletedAt: null } } satisfies Prisma.TaskWhereInput;
-    const [subtasks, dependsOn, blocks] = await Promise.all([
+    const [subtasks, dependsOn, blocks, attachments] = await Promise.all([
       tx.task.findMany({ where: { tenantId: auth.tenantId!, parentId: id, deletedAt: null }, select: taskRefSelect, orderBy: [{ number: 'asc' }] }),
       tx.taskDependency.findMany({ where: { tenantId: auth.tenantId!, taskId: id, dependsOn: live }, select: { dependsOn: { select: taskRefSelect } }, orderBy: { createdAt: 'asc' } }),
       tx.taskDependency.findMany({ where: { tenantId: auth.tenantId!, dependsOnTaskId: id, task: live }, select: { task: { select: taskRefSelect } }, orderBy: { createdAt: 'asc' } }),
+      tx.attachment.findMany({ where: { tenantId: auth.tenantId!, taskId: id }, select: attachmentListSelect, orderBy: attachmentOrder }),
     ]);
     return {
       ...toTaskDto(t, todayUtc()),
@@ -426,6 +431,7 @@ export class TasksService {
       subtasks: subtasks.map(toTaskRef),
       dependsOn: dependsOn.map((d) => toTaskRef(d.dependsOn)),
       blocks: blocks.map((d) => toTaskRef(d.task)),
+      attachments: attachments.map((a) => toAttachmentDto(auth, a, { manage: auth.permissions.has('tasks.update') })),
     };
   }
 

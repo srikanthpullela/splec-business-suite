@@ -386,6 +386,7 @@ model Tenant {
   ideas             Idea[]
   ideaComments      IdeaComment[]
   ideaImages        IdeaImage[]
+  attachments       Attachment[]
 
   @@map("tenants")
 }
@@ -627,6 +628,7 @@ model Membership {
   ideaComments       IdeaComment[]    @relation("IdeaCommentAuthor")
   ideaResolutions    IdeaComment[]    @relation("IdeaCommentResolver")
   ideaImages         IdeaImage[]      @relation("IdeaImageUploader")
+  attachments        Attachment[]     @relation("AttachmentUploader")
 
   @@unique([tenantId, userId])
   @@index([userId])
@@ -1047,6 +1049,7 @@ model Task {
   activities TaskActivity[]
   dependsOn  TaskDependency[] @relation("TaskDependencyFrom")
   blocking   TaskDependency[] @relation("TaskDependencyTo")
+  attachments Attachment[]
 
   @@unique([projectId, number])
   @@index([tenantId, projectId, status, position])
@@ -1233,6 +1236,7 @@ model Expense {
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  attachments Attachment[]
 
   @@index([tenantId, expenseDate])
   @@index([tenantId, projectId])
@@ -1773,4 +1777,30 @@ model IdeaImage {
   @@index([tenantId, ideaId])
   @@index([tenantId, createdAt])
   @@map("idea_images")
+}
+
+/// A file on a ticket or an expense (screenshots, receipts), stored in the database like idea images.
+/// Files uploaded while a new ticket or expense is being written stay unlinked until it is created;
+/// unlinked files are removed after a day. A file belongs to at most one item (check constraint).
+model Attachment {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  taskId       String?  @map("task_id") @db.Uuid
+  expenseId    String?  @map("expense_id") @db.Uuid
+  fileName     String   @map("file_name")
+  contentType  String   @map("content_type")
+  size         Int
+  data         Bytes
+  uploadedById String?  @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task       Task?       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  expense    Expense?    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  uploadedBy Membership? @relation("AttachmentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, taskId])
+  @@index([tenantId, expenseId])
+  @@index([tenantId, createdAt])
+  @@map("attachments")
 }

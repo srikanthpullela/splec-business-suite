@@ -165,11 +165,17 @@ rejects cross-tenant references.
 - Planned BullMQ jobs must include `tenantId` in the job data and rebuild a tenant context; a job
   without `tenantId` may only touch global tables.
 
-## 8. File storage (Planned P5)
+## 8. File storage
 
-Images pasted into **Ideas** (MVP) are the exception: they are stored in the `idea_images` table
-(tenant-scoped, forced RLS like every tenant table) and served only through `GET /idea-images/:id`
-after a tenant-scoped lookup and an `ideas.view` check. Other companies get `404`.
+**MVP: files are stored in PostgreSQL.** Images pasted into **Ideas** (`idea_images`) and screenshots
+and receipts on tickets and expenses (`attachments`) are tenant tables with forced RLS like every other.
+They are served only through `GET /idea-images/:id` and `GET /attachments/:id`, after a tenant-scoped
+lookup and a permission check on the idea, ticket or expense; other companies get `404`. The API judges a
+file's type by its bytes (images and PDF; never SVG or HTML), and each company's files share one storage
+limit: the smaller of `FILE_STORAGE_LIMIT_MB` (500 MB by default) and the plan's `storageGb`
+(`413 STORAGE_FULL`).
+
+**Planned (P5 remainder): object storage** for larger files:
 
 - Object keys: `tenants/{tenantId}/{module}/{entityId}/{uuid}-{sanitisedName}`. Keys are generated
   server-side; client-supplied paths are never used.

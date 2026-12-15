@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
+  AttachmentDto,
   BoardDto,
   CreateTaskFormValues,
   MoveTaskInput,
@@ -74,6 +75,24 @@ export function useTask(id: string | null | undefined) {
     queryFn: ({ signal }) => api.get<TaskDetailDto>(`/tasks/${id}`, { signal }),
     enabled: !!id,
   });
+}
+
+/** Keeps the open ticket's files in step after an upload or removal, and refreshes its history. */
+export function useTaskAttachments(taskId: string) {
+  const qc = useQueryClient();
+  const set = (update: (list: AttachmentDto[]) => AttachmentDto[]) =>
+    qc.setQueryData<TaskDetailDto>(taskKeys.detail(taskId), (t) => (t ? { ...t, attachments: update(t.attachments) } : t));
+  const refreshHistory = () => void qc.invalidateQueries({ queryKey: taskKeys.activity(taskId) });
+  return {
+    added: (a: AttachmentDto) => {
+      set((list) => [...list.filter((x) => x.id !== a.id), a]);
+      refreshHistory();
+    },
+    removed: (id: string) => {
+      set((list) => list.filter((x) => x.id !== id));
+      refreshHistory();
+    },
+  };
 }
 
 export function useCreateTask() {

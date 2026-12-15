@@ -19,6 +19,7 @@ import { PortalModule } from './modules/portal/portal.module';
 import { QuotesModule } from './modules/quotes/quotes.module';
 import { TimeModule } from './modules/time/time.module';
 import { IdeasModule } from './modules/ideas/ideas.module';
+import { AttachmentsModule } from './modules/attachments/attachments.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { IdeasModule } from './modules/ideas/ideas.module';
     ConnectorsModule,
     PortalModule,
     IdeasModule,
+    AttachmentsModule,
   ],
   controllers: [HealthController],
   providers: [

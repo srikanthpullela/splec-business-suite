@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiErrorMessage, isApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { formatBytes } from '@/lib/files';
 import { cn, formatCurrency, formatDate } from '@/lib/utils';
 import { useChangePlan, usePlans, useSubscription } from './subscription/api';
 import { UsageMeter } from './subscription/UsageMeter';
@@ -133,7 +134,7 @@ export default function SubscriptionPage() {
                 <UsageMeter label="Team members" icon={Users} meter={current.usage.employees} />
                 <UsageMeter label="Active projects" icon={FolderKanban} meter={current.usage.projects} />
                 <UsageMeter label="Integrations" icon={Plug} meter={current.usage.integrations} />
-                <UsageMeter label="Storage" unit="GB" icon={HardDrive} meter={current.usage.storageGb} />
+                <UsageMeter label="File storage" icon={HardDrive} meter={current.usage.storage} format={formatBytes} />
               </>
             )}
           </CardContent>

@@ -20,6 +20,8 @@ const envSchema = z.object({
   MAIL_FROM: z.string().default('Elqyra <no-reply@elqyra.com>'),
   WEB_DIST_DIR: z.string().optional(),
   OUTBOX_POLL_MS: z.coerce.number().int().min(0).default(2000),
+  /** Most file storage (uploaded images and attachments, kept in the database) one company may use. */
+  FILE_STORAGE_LIMIT_MB: z.coerce.number().int().min(1).default(500),
   LOG_EMAILS: bool,
   DEMO_LOGIN_ENABLED: bool,
   DEMO_LOGIN_EMAIL: z.string().default('demo@demo.elqyra.com'),

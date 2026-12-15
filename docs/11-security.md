@@ -49,7 +49,7 @@ flowchart LR
 | T10 | Secrets leakage | Disclosure | Integration credentials returned in API / logs | AES-256-GCM at rest; never returned (status endpoints show masked ids only); log redaction; secrets only in env. AAD binding + versioned keys Planned | MVP |
 | T11 | Repudiation | Repudiation | "I didn't cancel that invoice" | Audit log written in same tx with actor, IP, UA, request ID; platform audit log | MVP |
 | T12 | DoS / resource exhaustion | DoS | Huge payloads, unbounded lists | Body size limit (1 MB JSON), `pageSize ≤ 100`, rate limits, query timeouts (`statement_timeout`) | MVP |
-| T13 | Malicious file upload | Tampering | Malware in documents | Signed URLs, MIME/size limits, private bucket, malware scan, `Content-Disposition: attachment` | Planned (P5) |
+| T13 | Malicious file upload | Tampering | Malware in documents; HTML or SVG served as an image | MVP (files in the database): type judged by the bytes (PNG, JPEG, WebP, GIF, PDF; never SVG or HTML), size limits and a per-company storage limit, served with that type and `nosniff` only after a tenant-scoped permission check. Planned (P5): signed URLs, private bucket, malware scan | Partially |
 | T14 | Platform admin overreach | Disclosure | Super admin reads tenant invoices | Platform endpoints return metadata/counts only; audited; no impersonation | MVP |
 | T15 | Supply chain | Tampering | Compromised npm package | Lockfile, `npm audit`/Dependabot, minimal deps in `@splec/shared`, pinned base images | Partially (Planned CI) |
 | T16 | AI prompt injection / data exfiltration | Disclosure | Task text instructs assistant to reveal other data | Tools run with caller context (RLS + RBAC); no write without confirmation; output citations; red-team tests | Planned (P7) |
@@ -73,7 +73,7 @@ flowchart LR
 | CSRF | Bearer access tokens; refresh cookie `SameSite=Strict`, path `/api/v1/auth`; custom header `X-Splec-CSRF: 1` on refresh/logout; strict CORS allow-list (credentials only for configured origins). | MVP |
 | Rate limiting | `@nestjs/throttler` global + per-route (login, register, forgot password, search, webhook test); lockout. | MVP |
 | Security headers | Helmet: CSP (`default-src 'self'`; no inline scripts; `connect-src` self), HSTS (1 year, includeSubDomains), `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `frame-ancestors 'none'`, `Permissions-Policy` minimal. | MVP |
-| File uploads | Signed URLs, tenant-prefixed keys, size/MIME allow-list, malware scan, private bucket. | Planned (P5) |
+| File uploads | Stored in tenant tables with forced RLS; type sniffed from the bytes against an allow-list (images, PDF); 5 MB (idea images) or 10 MB (attachments) per file; per-company storage limit. Planned: signed URLs, tenant-prefixed keys, malware scan, private bucket. | MVP (database) / Planned (P5) |
 | Encryption in transit | HTTPS only (platform TLS + HSTS); Postgres `sslmode=require`; outgoing webhooks https only. | MVP |
 | Encryption at rest | Managed Postgres disk encryption (provider); application-level AES-256-GCM (`v1:` format, single `ENCRYPTION_KEY`) for MFA secrets, integration credentials and webhook secrets. Versioned keys, AAD row binding and KMS are Planned. | MVP |
 | Credential storage | Passwords: Argon2id (`@node-rs/argon2`, memory-hard parameters per OWASP). Refresh tokens, email/reset/invite tokens: random ≥ 256-bit, stored as SHA-256 hashes only, single use, expiring. | MVP |

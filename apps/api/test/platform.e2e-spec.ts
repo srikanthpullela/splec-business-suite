@@ -275,7 +275,7 @@ describe('Platform: integrations, webhooks, subscription, super admin (e2e)', ()
         employees: { used: 1 },
         projects: { used: 0 },
         integrations: { used: 0 },
-        storageGb: { used: 0, note: expect.stringMatching(/Documents/) },
+        storage: { used: 0, limit: 500 * 1024 * 1024, note: expect.stringContaining('This server allows 500 MB per company') },
       });
     });
 

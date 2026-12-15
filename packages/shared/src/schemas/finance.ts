@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { attachmentIdsSchema, type AttachmentDto } from './attachments';
 import {
   EXPENSE_CATEGORIES,
   EXPENSE_STATUSES,
@@ -149,11 +150,13 @@ export const createExpenseSchema = z.object({
   paymentMethod: emptyToNull(z.enum(PAYMENT_METHODS)),
   isRecurring: z.boolean().default(false),
   notes: optionalText(2000),
+  /** Receipts uploaded while filling in the form. */
+  attachmentIds: attachmentIdsSchema,
 });
 export type CreateExpenseInput = z.output<typeof createExpenseSchema>;
 export type CreateExpenseForm = z.input<typeof createExpenseSchema>;
 
-export const updateExpenseSchema = createExpenseSchema.partial();
+export const updateExpenseSchema = createExpenseSchema.omit({ attachmentIds: true }).partial();
 export type UpdateExpenseInput = z.output<typeof updateExpenseSchema>;
 
 export const expenseListQuerySchema = listQuerySchema.extend({
@@ -308,6 +311,8 @@ export interface ExpenseDto {
   createdBy: MemberRef | null;
   approvedBy: MemberRef | null;
   approvedAt: string | null;
+  /** Receipts and screenshots, oldest first. */
+  attachments: AttachmentDto[];
   createdAt: string;
   updatedAt: string;
 }

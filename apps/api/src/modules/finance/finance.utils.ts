@@ -1,6 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import type { ExpenseDto, InvoiceItemDto, InvoiceListDto, MemberRef, PartySnapshot, PaymentDto } from '@splec/shared';
 import { dateOnly, money } from '../../common/serialize';
+import type { AuthContext } from '../../core/context/request-context';
+import { attachmentListSelect, attachmentOrder, toAttachmentDto } from '../attachments/attachment-links';
 
 export const OPEN_INVOICE_STATUSES = ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] as const;
 
@@ -160,9 +162,16 @@ export function toPaymentDto(p: PaymentRow): PaymentDto {
 export const paymentInclude = { invoice: { select: { number: true } }, client: { select: { name: true } } } as const;
 export const invoiceListInclude = { client: { select: { name: true } }, project: { select: { name: true } } } as const;
 
-export type ExpenseRow = Prisma.ExpenseGetPayload<{ include: { project: { select: { name: true } } } }>;
+export const expenseInclude = {
+  project: { select: { name: true } },
+  attachments: { select: attachmentListSelect, orderBy: attachmentOrder },
+} satisfies Prisma.ExpenseInclude;
+export type ExpenseRow = Prisma.ExpenseGetPayload<{ include: typeof expenseInclude }>;
 
-export function toExpenseDto(e: ExpenseRow, members: Map<string, MemberRef>): ExpenseDto {
+export function toExpenseDto(e: ExpenseRow, members: Map<string, MemberRef>, auth: AuthContext): ExpenseDto {
+  // Approved and paid expenses keep their receipts: only the owner may remove them.
+  const unlocked = (e.status !== 'APPROVED' && e.status !== 'PAID') || auth.isOwner;
+  const rights = { manage: auth.permissions.has('expenses.update') && unlocked, own: unlocked };
   return {
     id: e.id,
     category: e.category,
@@ -182,6 +191,7 @@ export function toExpenseDto(e: ExpenseRow, members: Map<string, MemberRef>): Ex
     createdBy: (e.createdById && members.get(e.createdById)) || null,
     approvedBy: (e.approvedById && members.get(e.approvedById)) || null,
     approvedAt: e.approvedAt?.toISOString() ?? null,
+    attachments: e.attachments.map((a) => toAttachmentDto(auth, a, rights)),
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
   };

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, PayloadTooLargeException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
   ideaImageIds,
@@ -27,11 +27,10 @@ import type { AuthContext } from '../../core/context/request-context';
 import { Db, type Tx } from '../../core/db/db.service';
 import { assertFound, conflict, forbidden, notFound } from '../../core/errors/app-errors';
 import { EventsService } from '../../core/events/events.service';
-import { sniffImageType } from './idea-images';
+import { sniffImageType } from '../../core/files/file-types';
+import { assertStorageRoom } from '../../core/files/storage';
 
 const DAY_MS = 86_400_000;
-/** Idea images live in the database; keep one company from filling it. */
-export const IDEA_IMAGE_TENANT_QUOTA_BYTES = 200 * 1024 * 1024;
 /** Uploaded images not saved into any idea or comment within this time are removed. */
 const ORPHAN_IMAGE_TTL_MS = 7 * DAY_MS;
 
@@ -399,13 +398,7 @@ export class IdeasService {
     return this.db.tenant(async (tx) => {
       const tenantId = auth.tenantId!;
       await tx.ideaImage.deleteMany({ where: { tenantId, ideaId: null, createdAt: { lt: new Date(Date.now() - ORPHAN_IMAGE_TTL_MS) } } });
-      const used = await tx.ideaImage.aggregate({ where: { tenantId }, _sum: { size: true } });
-      if ((used._sum.size ?? 0) + file.buffer.length > IDEA_IMAGE_TENANT_QUOTA_BYTES) {
-        throw new PayloadTooLargeException({
-          message: 'Image storage for ideas is full (200 MB). Delete ideas you no longer need, or use smaller images.',
-          code: 'IMAGE_QUOTA_EXCEEDED',
-        });
-      }
+      await assertStorageRoom(tx, tenantId, file.buffer.length);
       const image = await tx.ideaImage.create({
         data: { tenantId, uploadedById: auth.membershipId, contentType: type, size: file.buffer.length, data: new Uint8Array(file.buffer) },
         select: { id: true, size: true },

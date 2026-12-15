@@ -209,8 +209,8 @@ Permission column notation (matches `apps/api/src/core/auth/auth.decorators.ts`)
 |---|---|---|---|
 | GET | `/tasks` | `tasks.view_all` \| `tasks.view_assigned` | MVP — filters incl. `type` (e.g. `SUPPORT` tickets), `sprintId`, `releaseId`, key search |
 | GET | `/tasks/board` | `tasks.view_all` \| `tasks.view_assigned` | MVP |
-| POST | `/tasks` | `tasks.create` | MVP — number allocated from `projects.task_sequence`; optional `sprintId` also requires `sprints.manage` and creates the task in that open sprint |
-| GET | `/tasks/:id` | task view | MVP — `:id` accepts UUID or key |
+| POST | `/tasks` | `tasks.create` | MVP — number allocated from `projects.task_sequence`; optional `sprintId` also requires `sprints.manage` and creates the task in that open sprint; optional `attachmentIds` links screenshots uploaded while writing it ([§2.11b](#211b-attachments)) |
+| GET | `/tasks/:id` | task view | MVP — `:id` is the task's UUID (find one by key with `GET /tasks?q=`); includes `attachments` |
 | PATCH | `/tasks/:id` | `tasks.update` | MVP — incl. `clientVisible` |
 | DELETE | `/tasks/:id` | `tasks.delete` | MVP (soft) |
 | POST | `/tasks/:id/move` | `tasks.update` | MVP |
@@ -298,8 +298,8 @@ Permission column notation (matches `apps/api/src/core/auth/auth.decorators.ts`)
 | GET | `/payments` | `payments.view` | MVP |
 | POST | `/payments` | `payments.record` | MVP — manual payment; updates balance/status in the same tx |
 | POST | `/payments/:id/refund` | `payments.refund` | MVP — **records** a refund (status `REFUNDED`); gateway refund via API is Planned |
-| GET | `/expenses`, `/expenses/summary`, `/expenses/:id` | `expenses.view` | MVP |
-| POST | `/expenses` | `expenses.create` | MVP |
+| GET | `/expenses`, `/expenses/summary`, `/expenses/:id` | `expenses.view` | MVP — each expense includes its `attachments` (receipts) |
+| POST | `/expenses` | `expenses.create` | MVP — optional `attachmentIds` links receipts uploaded first ([§2.11b](#211b-attachments)) |
 | PATCH / DELETE | `/expenses/:id` | `expenses.update` / `expenses.delete` | MVP |
 | POST | `/expenses/:id/approve` | `expenses.approve` | MVP |
 | POST | `/expenses/:id/reject` | `expenses.approve` | MVP — `rejectionReason` |
@@ -387,8 +387,21 @@ notes say "author", others need `ideas.manage` (`403 IDEA_EDIT_FORBIDDEN` / `IDE
 | PATCH | `/idea-comments/:id` | `ideas.contribute` | MVP — the comment's author only (`403 COMMENT_EDIT_FORBIDDEN`) |
 | DELETE | `/idea-comments/:id` | `ideas.contribute` | MVP — author or `ideas.manage`; a thread's first comment takes its replies |
 | POST | `/idea-comments/:id/resolve` · `/idea-comments/:id/reopen` | `ideas.contribute` | MVP — threads on a passage only (`400 NOT_A_THREAD`) |
-| POST | `/idea-images` | `ideas.contribute` | MVP — multipart `file`; PNG, JPEG, WebP or GIF judged by the bytes (never SVG; `400 UNSUPPORTED_IMAGE`), ≤ 5 MB (`413`), 200 MB per company (`413 IMAGE_QUOTA_EXCEEDED`); returns `{ id, url }` for the markdown |
+| POST | `/idea-images` | `ideas.contribute` | MVP — multipart `file`; PNG, JPEG, WebP or GIF judged by the bytes (never SVG; `400 UNSUPPORTED_IMAGE`), ≤ 5 MB (`413`), counted in the company's file storage (`413 STORAGE_FULL`, [§2.11b](#211b-attachments)); returns `{ id, url }` for the markdown |
 | GET | `/idea-images/:id` | `ideas.view` | MVP — `Cache-Control: private, max-age=31536000, immutable`; the web app fetches it with the bearer token |
+
+### 2.11b Attachments
+
+Screenshots on tickets and receipts on expenses (staff only; the client portal never shows them). Files are
+stored in PostgreSQL with the company's data (`attachments`, forced RLS). Together with idea images they count
+toward the company's **file storage**: the smaller of `FILE_STORAGE_LIMIT_MB` (500 MB by default) and the plan's
+`storageGb`. An upload that would go over it gets `413 STORAGE_FULL`.
+
+| Method | Path | Permission | Status |
+|---|---|---|---|
+| POST | `/attachments?taskId=` · `?expenseId=` | any of `tasks.create`, `tasks.update`, `tasks.comment`, `expenses.create`, `expenses.update` | MVP — multipart `file`; PNG, JPEG, WebP, GIF or PDF judged by the bytes (`400 UNSUPPORTED_FILE`), ≤ 10 MB (`413`), up to 30 per item (`409 TOO_MANY_ATTACHMENTS`). A ticket needs `tasks.update` or `tasks.comment` and must be visible to the uploader; an expense needs `expenses.update`, or `expenses.create` for one's own expense until it is approved. Without either id the file waits (visible only to its uploader, removed after 24 h) for the new item's `attachmentIds` (`400 INVALID_ATTACHMENT` for anyone else's). Tickets record `ATTACHMENT_ADDED` in their activity; expenses write `expense.attachment_added` to the audit log |
+| GET | `/attachments/:id` | any of `tasks.view_all`, `tasks.view_assigned`, `expenses.view` | MVP — the file, for anyone who can see its ticket or expense (`404` otherwise); `Content-Disposition: inline` with the original name, `Cache-Control: private, max-age=31536000, immutable`; the web app fetches it with the bearer token |
+| DELETE | `/attachments/:id` | as for upload | MVP — the uploader or a ticket editor (`403 ATTACHMENT_DELETE_FORBIDDEN`) or expense editor; receipts on approved or paid expenses only by the company owner (`409 EXPENSE_LOCKED`). Deleting a ticket or an expense deletes its files |
 
 ### 2.12 Integrations & webhooks
 
@@ -416,7 +429,7 @@ notes say "author", others need `ideas.manage` (`403 IDEA_EDIT_FORBIDDEN` / `IDE
 
 | Method | Path | Permission | Status |
 |---|---|---|---|
-| GET | `/subscription` | `subscription.view` | MVP — plan, status, trial end, usage vs limits (client portal users don't count as seats) |
+| GET | `/subscription` | `subscription.view` | MVP — plan, status, trial end, usage vs limits (client portal users don't count as seats); `usage.storage` is file storage in bytes |
 | GET | `/plans` | Auth (no company) | MVP — public plans |
 | POST | `/subscription/change-plan` | `subscription.manage` | MVP — records the plan change; paid plans return `402 PAYMENT_REQUIRED` until SaaS billing ships (P8) |
 | POST | `/subscription/checkout`, `/billing/webhooks/:provider` | — | Planned (P8) |

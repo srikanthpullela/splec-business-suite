@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { attachmentIdsSchema, type AttachmentDto } from './attachments';
 import {
   BILLING_TYPES,
   BUG_SEVERITIES,
@@ -174,6 +175,8 @@ export const createTaskSchema = z
     status: taskFields.status.default('TODO'),
     priority: taskFields.priority.default('MEDIUM'),
     labels: tagList.default([]),
+    /** Screenshots uploaded while writing the ticket. */
+    attachmentIds: attachmentIdsSchema,
   })
   .refine((v) => datesInOrder(v.startDate, v.dueDate), { message: 'Due date must be on or after the start date', path: ['dueDate'] });
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
@@ -413,6 +416,8 @@ export interface TaskDetailDto extends TaskDto {
   dependsOn: TaskRef[];
   /** Tasks that depend on this task. */
   blocks: TaskRef[];
+  /** Screenshots and files, oldest first. */
+  attachments: AttachmentDto[];
 }
 
 export interface TaskCommentDto {
@@ -434,7 +439,9 @@ export type TaskActivityType =
   | 'COMMENTED'
   | 'DEPENDENCY_ADDED'
   | 'DEPENDENCY_REMOVED'
-  | 'COMMIT_LINKED';
+  | 'COMMIT_LINKED'
+  | 'ATTACHMENT_ADDED'
+  | 'ATTACHMENT_REMOVED';
 
 export interface TaskActivityDto {
   id: string;

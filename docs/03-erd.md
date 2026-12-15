@@ -851,6 +851,35 @@ erDiagram
 Deleting an idea deletes its comments and images; deleting a thread's first comment deletes its
 replies. Images never saved into an idea are removed after 7 days.
 
+## 5c. Attachments
+
+Screenshots on tickets and receipts on expenses. The bytes live in PostgreSQL with the company's data and,
+with `idea_images`, count toward its file storage limit.
+
+```mermaid
+erDiagram
+  tasks |o--o{ attachments : "screenshots"
+  expenses |o--o{ attachments : "receipts"
+  memberships |o--o{ attachments : "uploaded by"
+
+  attachments {
+    uuid id PK
+    uuid tenant_id FK
+    uuid task_id FK "at most one of task_id and expense_id (CHECK)"
+    uuid expense_id FK "both null while waiting for a new ticket or expense"
+    string file_name "cleaned; extension matches the type"
+    string content_type "png, jpeg, webp, gif or pdf (sniffed)"
+    int size
+    bytes data
+    uuid uploaded_by_id FK "set null when the member is removed"
+    datetime created_at
+  }
+```
+
+Deleting an expense deletes its receipts (cascade); deleting a ticket (a soft delete) removes the files of the
+ticket and its subtasks in the same transaction. Uploads never linked to a new ticket or expense are removed
+after 24 hours.
+
 ## 6. Index strategy
 
 Every tenant table's secondary indexes start with `tenant_id`, matching the RLS predicate and the
@@ -870,6 +899,7 @@ dominant query shape, e.g.:
 | `external_links` | unique `(tenant_id, provider, external_type, external_id, entity_type, entity_id)`; `(tenant_id, entity_type, entity_id)` |
 | `payment_orders` | unique `(tenant_id, gateway, gateway_order_id)`; `(tenant_id, invoice_id)` |
 | `inbound_webhook_events` | unique `(tenant_id, provider, event_id)`; `(tenant_id, received_at)` |
+| `attachments` | `(tenant_id, task_id)`; `(tenant_id, expense_id)`; `(tenant_id, created_at)` pending clean-up |
 
 ## 7. Planned tables (later phases — not in the schema yet)
 

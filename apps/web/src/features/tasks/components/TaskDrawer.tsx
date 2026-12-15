@@ -29,6 +29,7 @@ import {
   useRemoveDependency,
   useTask,
   useTaskActivity,
+  useTaskAttachments,
   useTaskComments,
   useTasks,
   useUpdateComment,
@@ -38,6 +39,7 @@ import { STATUS_LABEL, TaskStatusBadge, TaskTypeIcon, parseLabels, priorityOptio
 import { TaskClientVisibility } from '../slots/TaskClientVisibility';
 import { TaskDevelopmentPanel } from '../slots/TaskDevelopmentPanel';
 import { TaskTimePanel } from '../slots/TaskTimePanel';
+import { AttachmentsField } from '@/features/attachments/components/AttachmentsField';
 
 /** URL-synced drawer state: `?task=<id>` opens the drawer anywhere it is mounted. */
 export function useTaskDrawer() {
@@ -115,6 +117,7 @@ function TaskDetail({ task, onClose, onOpenTask }: { task: TaskDetailDto; onClos
   const canEdit = can('tasks.update');
   const update = useUpdateTask(task.id);
   const del = useDeleteTask();
+  const files = useTaskAttachments(task.id);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const isBug = task.type === 'BUG' || task.type === 'SUPPORT';
 
@@ -171,6 +174,16 @@ function TaskDetail({ task, onClose, onOpenTask }: { task: TaskDetailDto; onClos
               <EditableText key={`r-${task.updatedAt}`} value={task.reproSteps} placeholder="Add reproduction steps…" disabled={!canEdit} onSave={(reproSteps) => save({ reproSteps })} />
             </Section>
           )}
+          <Section title={task.attachments.length ? `Attachments (${task.attachments.length})` : 'Attachments'}>
+            <AttachmentsField
+              attachments={task.attachments}
+              target={{ taskId: task.id }}
+              canAdd={can('tasks.update') || can('tasks.comment')}
+              onAdded={files.added}
+              onRemoved={files.removed}
+              emptyText="No screenshots or files."
+            />
+          </Section>
           <Subtasks task={task} onOpenTask={onOpenTask} />
           <Dependencies task={task} onOpenTask={onOpenTask} canEdit={canEdit} />
           <TaskTimePanel taskId={task.id} projectId={task.project.id} />
@@ -835,6 +848,18 @@ function describe(a: TaskActivityDto): ReactNode {
       return <>marked it as blocked by {String(d.key)}</>;
     case 'DEPENDENCY_REMOVED':
       return <>removed the dependency on {String(d.key)}</>;
+    case 'ATTACHMENT_ADDED':
+      return (
+        <>
+          attached <b className="font-medium">{String(d.fileName ?? 'a file')}</b>
+        </>
+      );
+    case 'ATTACHMENT_REMOVED':
+      return (
+        <>
+          removed the attachment <b className="font-medium">{String(d.fileName ?? '')}</b>
+        </>
+      );
     case 'COMMIT_LINKED':
       return (
         <>

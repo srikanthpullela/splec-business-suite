@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { EXPENSE_CATEGORIES, PAYMENT_METHODS, createExpenseSchema, enumLabel, type CreateExpenseForm, type CreateExpenseInput, type ExpenseDto } from '@splec/shared';
+import { EXPENSE_CATEGORIES, PAYMENT_METHODS, createExpenseSchema, enumLabel, type AttachmentDto, type CreateExpenseForm, type CreateExpenseInput, type ExpenseDto } from '@splec/shared';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -11,8 +12,10 @@ import { Input } from '@/components/ui/input';
 import { Select, enumOptions } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { AttachmentsField } from '@/features/attachments/components/AttachmentsField';
 import { apiErrorMessage } from '@/lib/api';
-import { useProjectOptions, useSaveExpense } from '../api';
+import { financeKeys, useProjectOptions, useSaveExpense } from '../api';
+import { useCanAttachToExpense } from './ExpenseReceipts';
 import { todayLocal } from '../utils';
 
 interface Props {
@@ -37,6 +40,12 @@ const blank = (): CreateExpenseForm => ({
 export function ExpenseDialog({ open, onOpenChange, expense }: Props) {
   const save = useSaveExpense();
   const projects = useProjectOptions(undefined, open);
+  const qc = useQueryClient();
+  const canAttach = useCanAttachToExpense()(expense);
+  const [files, setFiles] = useState<AttachmentDto[]>([]);
+  const [uploading, setUploading] = useState(false);
+  /** On an existing expense files are saved straight away, so the list needs to show them. */
+  const filesChanged = () => expense && void qc.invalidateQueries({ queryKey: financeKeys.expenses });
   const {
     register,
     control,
@@ -49,6 +58,7 @@ export function ExpenseDialog({ open, onOpenChange, expense }: Props) {
 
   useEffect(() => {
     if (!open) return;
+    setFiles(expense?.attachments ?? []);
     reset(
       expense
         ? {
@@ -69,7 +79,10 @@ export function ExpenseDialog({ open, onOpenChange, expense }: Props) {
 
   const onSubmit = handleSubmit((v) =>
     save
-      .mutateAsync({ id: expense?.id, body: { ...v, projectId: v.projectId || null, paymentMethod: v.paymentMethod || null } })
+      .mutateAsync({
+        id: expense?.id,
+        body: { ...v, projectId: v.projectId || null, paymentMethod: v.paymentMethod || null, ...(!expense && { attachmentIds: files.map((f) => f.id) }) },
+      })
       .then((saved) => {
         toast.success(expense ? 'Expense updated' : 'Expense submitted', {
           description: expense && expense.status !== saved.status ? 'Changes sent it back for approval.' : undefined,
@@ -143,11 +156,29 @@ export function ExpenseDialog({ open, onOpenChange, expense }: Props) {
           <FormField label="Notes" error={errors.notes?.message}>
             <Textarea rows={2} {...register('notes')} />
           </FormField>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Receipts</p>
+            <AttachmentsField
+              attachments={files}
+              target={expense ? { expenseId: expense.id } : undefined}
+              canAdd={canAttach}
+              onAdded={(a) => {
+                setFiles((list) => [...list, a]);
+                filesChanged();
+              }}
+              onRemoved={(id) => {
+                setFiles((list) => list.filter((f) => f.id !== id));
+                filesChanged();
+              }}
+              onUploadingChange={setUploading}
+              emptyText="No receipts attached."
+            />
+          </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" loading={isSubmitting}>
+            <Button type="submit" loading={isSubmitting} disabled={uploading}>
               {expense ? 'Save changes' : 'Submit expense'}
             </Button>
           </DialogFooter>

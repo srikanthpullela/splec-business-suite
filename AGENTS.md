@@ -110,9 +110,11 @@ directly in the current sprint" can time out under heavy load.
   e2e test fails otherwise.
 - Avoid `npx prisma format`: it re-aligns the whole schema. Edit `schema.prisma` by hand and generate
   migrations with `prisma migrate diff`.
-- **Files** (images pasted into Ideas today) are stored in PostgreSQL, capped per company (see
-  `docs/12-deployment.md`). The browser shrinks images before upload; the API checks file types by their
-  bytes, never trusting the name or declared type, and never accepts SVG or HTML.
+- **Files** (images in Ideas, screenshots on tickets, receipts on expenses) are stored in PostgreSQL
+  (`idea_images`, `attachments`) and share one per-company limit, `FILE_STORAGE_LIMIT_MB` (500 MB), checked
+  with `assertStorageRoom` in `apps/api/src/core/files/storage.ts`. Count any new file table there too.
+  The browser shrinks images before upload; the API checks file types by their bytes
+  (`core/files/file-types.ts`), never trusting the name or declared type, and never accepts SVG or HTML.
 - **Brand**: Elqyra palette and fonts (Familjen Grotesk, Public Sans) are in `apps/web/src/index.css`
   and `docs/06-ux-design-system.md`. Say "Elqyra" in copy and "Elqyra Business Suite" for the full name.
 - Keep docs in step with changes (README feature table, `docs/05`, `docs/07`, `docs/09`).

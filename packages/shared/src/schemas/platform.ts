@@ -193,7 +193,8 @@ export interface SubscriptionDto {
     employees: UsageMeter;
     projects: UsageMeter;
     integrations: UsageMeter;
-    storageGb: UsageMeter;
+    /** Bytes of uploaded files (idea images, attachments) against the company's file storage limit. */
+    storage: UsageMeter;
   };
 }
 

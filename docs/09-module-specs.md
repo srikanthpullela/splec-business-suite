@@ -180,12 +180,13 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 ## 9. Tasks / Tickets / Agile
 
 - **Status:** MVP — tasks (board, list, types incl. bugs, priorities, comments incl. edit/delete,
-  activity, dependencies, keys), backlog, tickets (`SUPPORT` tasks, incl. those raised from the
-  client portal), **sprints** and **releases**. Configurable workflows: Planned (P4 remainder).
+  activity, dependencies, keys, screenshots and files), backlog, tickets (`SUPPORT` tasks, incl. those
+  raised from the client portal), **sprints** and **releases**. Configurable workflows: Planned (P4 remainder).
 - **Purpose:** Jira-style work tracking with human-readable keys (`<PROJECT CODE>-<number>`) and
   Scrum planning.
-- **Frontend screens:** Task board (7 status columns), Task list, Task drawer (incl. *Client
-  visible* toggle and Development panel), Backlog, Tickets, Sprints list, Sprint detail (scope,
+- **Frontend screens:** Task board (7 status columns, the default view), Task list, Task drawer (incl. *Client
+  visible* toggle, Development panel and *Attachments*: paste, drop or upload screenshots and PDFs, with an
+  image viewer; the new-ticket dialog takes them too), Backlog, Tickets, Sprints list, Sprint detail (scope,
   board, burndown/burnup, completion dialog with carry-over), Releases list, Release detail
   (scope, progress, changelog, *Release* action), project velocity chart.
 - **Backend services:** `TasksService` (number allocation from `projects.task_sequence`;
@@ -193,14 +194,16 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
   (scope from backlog, one active sprint per project, start snapshots `committed_points`, complete
   moves open tasks to the backlog or the next sprint, burndown/burnup series, velocity);
   `ReleasesService` (scope, candidates, progress, generated changelog grouped by task type,
-  release action — only when every task is done unless forced, then the version is locked). Reads follow project/task visibility; writes need `sprints.manage` /
+  release action — only when every task is done unless forced, then the version is locked);
+  `AttachmentsService` (files on tickets, shared with expenses; see [07-api-design.md §2.11b](07-api-design.md#211b-attachments)). Reads follow project/task visibility; writes need `sprints.manage` /
   `releases.manage` on a visible project.
 - **Database tables:** `tasks` (+ `sprint_id`, `release_id`, `client_visible`), `task_comments`,
   `task_activities`, `task_dependencies`, `sprints` (+ `started_at`, `completed_at`,
-  `committed_points`), `releases`.
+  `committed_points`), `releases`, `attachments` (bytes in Postgres).
 - **API endpoints:** `/tasks[/:id]`, `/tasks/board`, `/tasks/:id/move|comments|activity|dependencies`,
   `/comments/:id`, `/sprints[/:id]`, `/sprints/backlog`, `/sprints/:id/tasks|start|complete|burndown`,
-  `/projects/:id/velocity`, `/releases[/:id]`, `/releases/:id/candidates|tasks|release`.
+  `/projects/:id/velocity`, `/releases[/:id]`, `/releases/:id/candidates|tasks|release`,
+  `/attachments[/:id]`.
 - **Permissions:** `tasks.view_all|view_assigned|create|update|delete|comment`, `sprints.manage`,
   `releases.manage`.
 - **Events:** `task.*`, `sprint.started`, `sprint.completed`, `release.released`.
@@ -210,7 +213,8 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
   GitLab/Bitbucket, Sentry → bug.
 - **Tests:** unit — `task-keys.spec`, `agile-math.spec` (burndown/velocity), `changelog.spec`; e2e —
   `delivery.e2e-spec` (numbers, moves, visibility, dependencies) and `agile.e2e-spec` (sprint
-  lifecycle & carry-over, burndown, velocity, releases, permissions).
+  lifecycle & carry-over, burndown, velocity, releases, permissions), `attachments.e2e-spec` (file types,
+  visibility, pending uploads, delete rights, storage cap).
 
 ## 10. Time Tracking
 
@@ -353,15 +357,19 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 
 ## 14. Finance & Expenses
 
-- **Status:** MVP (expenses with approve / reject with reason / mark paid; finance KPIs; financial
+- **Status:** MVP (expenses with receipts and approve / reject with reason / mark paid; finance KPIs; financial
   reports & receivables ageing as management figures). Formal P&L / GST returns: Planned.
 - **Purpose:** Track spend and give an honest operating picture.
-- **Frontend screens:** Expenses list & sheet, approvals, Financial Reports.
+- **Frontend screens:** Expenses list & sheet (receipts: images or PDFs added in the sheet, a paperclip
+  count in the list and a receipts viewer), approvals, Financial Reports.
 - **Backend services:** `ExpensesService` (SUBMITTED→APPROVED/REJECTED→PAID; `rejection_reason`;
-  emits `expense.approved` / `expense.rejected`), finance summary/reports.
-- **Database tables:** `expenses` (+ `rejection_reason`); reads `invoices`, `payments`.
+  emits `expense.approved` / `expense.rejected`), finance summary/reports. Receipts go through
+  `AttachmentsService`: the expense team adds them, submitters only to their own expenses until approved,
+  and once an expense is approved or paid only the company owner can remove them.
+- **Database tables:** `expenses` (+ `rejection_reason`), `attachments` (receipts); reads `invoices`,
+  `payments`.
 - **API endpoints:** `/expenses[/:id]`, `/expenses/summary`, `/expenses/:id/approve|reject|mark-paid`,
-  `/finance/summary`.
+  `/finance/summary`, `/attachments[/:id]`.
 - **Permissions:** `expenses.view|create|update|delete|approve`, `finance.reports`.
 - **Dependencies:** Projects (cost allocation), Dashboard, Time Tracking (costs).
 - **External integrations:** Planned: accounting export, receipt OCR (later).
@@ -369,7 +377,8 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
   payments by received date) and *Expenses* (approved/paid by expense date) are always shown
   separately with their period; derived "profit" figures are labelled **estimates — not audited
   accounting figures**.
-- **Tests:** `finance.e2e-spec` — approval permissions, rejection reason, report totals reconcile.
+- **Tests:** `finance.e2e-spec` — approval permissions, rejection reason, report totals reconcile;
+  `attachments.e2e-spec` — receipts and their locking.
 
 ## 15. Documents
 
@@ -543,10 +552,12 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 ## 22. SaaS Subscription & Billing
 
 - **Status:** MVP (plans, 14-day Professional trial, subscription page, plan change recorded,
-  employee/project limits). Payment collection, invoices for Elqyra, dunning, usage metering for
-  storage/integrations: Planned (P8).
+  employee/project limits, file storage used vs limit: the smaller of the plan's `storageGb` and
+  `FILE_STORAGE_LIMIT_MB`, 500 MB by default, for idea images, ticket screenshots and expense receipts).
+  Payment collection, invoices for Elqyra, dunning, usage metering for integrations: Planned (P8).
 - **Purpose:** Commercialise Elqyra itself — separate from each company's own invoicing.
-- **Frontend screens:** Subscription page (plan, trial countdown, usage vs limits, plan cards).
+- **Frontend screens:** Subscription page (plan, trial countdown, usage vs limits incl. file storage,
+  plan cards).
 - **Backend services:** `SubscriptionService`, `PlanLimitsService` (checks before create),
   `TrialJob` (trial end → status update + notifications); Planned `SaaSBillingService`
   (Razorpay Subscriptions / Stripe Billing), dunning.
@@ -610,8 +621,8 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
   overwriting someone else's newer save and before leaving with unsaved changes).
 - **Backend services:** `IdeasService` (groups, ideas, comments, images; optimistic concurrency
   on `ideas.updated_at`; image type sniffed from the file's bytes, never SVG; unused uploads
-  removed after 7 days; 200 MB of images per company). Notifications and director email alerts for
-  `idea.created` / `idea.commented` through the outbox.
+  removed after 7 days; images count toward the company's file storage, see §22). Notifications and
+  director email alerts for `idea.created` / `idea.commented` through the outbox.
 - **Database tables:** `idea_groups`, `ideas`, `idea_comments` (a thread on a passage stores the
   quoted text plus up to 64 characters around it, so it is found again after edits; replies point
   to the thread's first comment), `idea_images` (bytes in Postgres, deleted with their idea).

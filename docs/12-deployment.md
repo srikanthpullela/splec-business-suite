@@ -76,9 +76,10 @@ Neon free tier facts (checked December 2026): **no expiry**; per project 1 GB of
 (about 400 hours at the smallest size, 0.25 CU), 5 GB of public network transfer a month and a 6-hour restore window.
 The compute **scales to zero after 5 minutes idle** (can't be disabled on Free). While the Render service is awake the
 outbox polls the database every 2 s, so Neon stays awake too and sleeps about 5 minutes after Render does. Keep the
-compute size at 0.25 CU so the hours last. Images pasted into **Ideas** are stored in the database too (the browser
-shrinks photos to at most 2000 px first; the API caps them at 5 MB each and 200 MB per company), so they count
-toward the 1 GB.
+compute size at 0.25 CU so the hours last. Files are stored in the database too: images in **Ideas**, screenshots on
+tickets and receipts on expenses. The browser shrinks photos to at most 2000 px first; the API caps each file (5 MB
+for idea images, 10 MB otherwise) and each company's total at `FILE_STORAGE_LIMIT_MB` (500 MB by default). They
+count toward Neon's 1 GB, which every company on the server shares, so lower the limit if several companies use it.
 
 ### A. Render Blueprint + Neon (recommended)
 
@@ -179,6 +180,8 @@ docker run -p 4000:4000 \
 | `REGISTRATION_ENABLED` | | `true` | Self-service company sign-up |
 | `ACCESS_TOKEN_TTL_SECONDS` / `REFRESH_TOKEN_TTL_DAYS` | | `900` / `30` | Session lifetimes |
 | `OUTBOX_POLL_MS` | | `2000` | Event dispatcher poll interval (`0` disables) |
+| `FILE_STORAGE_LIMIT_MB` | | `500` | Most file storage per company (idea images, ticket screenshots, expense receipts), lowered further by a plan with a smaller `storageGb`. Files are stored in the database. |
+| `SWAGGER_ENABLED` | | `true` | `/api/docs` |
 
 Company owners and administrators can enable the weekly director summary in **Company settings → Profile**.
 It is off by default and runs Monday at 09:00 Asia/Kolkata, with catch-up on the next service wake-up.
@@ -187,7 +190,6 @@ GitHub Actions must be enabled and scheduled jobs can run late. Immediate direct
 of this toggle. Alerts and summaries use a member's secondary email when set, otherwise their primary
 email, and omit information the member's role cannot view. Successful SMTP acceptance is not a delivery
 guarantee; inspect Brevo's Transactional logs for rejected or blocked messages.
-| `SWAGGER_ENABLED` | | `true` | `/api/docs` |
 
 Tickets are emailed to the optional secondary address set in Account settings of the person
 responsible for them: the **assignee**, or, while a ticket has no assignee, its **reporter**. An

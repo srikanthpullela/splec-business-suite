@@ -9,10 +9,11 @@ import { requireAuth } from '../../core/auth/auth.decorators';
 import { Db, type Tx } from '../../core/db/db.service';
 import { assertFound, conflict, forbidden } from '../../core/errors/app-errors';
 import { EventsService } from '../../core/events/events.service';
-import { dbDate, toExpenseDto, type ExpenseRow } from './finance.utils';
+import { linkPendingAttachments } from '../attachments/attachment-links';
+import { dbDate, expenseInclude, toExpenseDto, type ExpenseRow } from './finance.utils';
 
 const SORTABLE = ['expenseDate', 'amount', 'category', 'status', 'createdAt'] as const;
-const include = { project: { select: { name: true } } } as const;
+const include = expenseInclude;
 
 @Injectable()
 export class ExpensesService {
@@ -30,7 +31,7 @@ export class ExpensesService {
   }
 
   private async dto(tx: Tx, row: ExpenseRow) {
-    return toExpenseDto(row, await this.members(tx, [row]));
+    return toExpenseDto(row, await this.members(tx, [row]), requireAuth());
   }
 
   private where(tenantId: string, q: Omit<ExpenseListQuery, 'page' | 'pageSize' | 'sort'>): Prisma.ExpenseWhereInput {
@@ -54,7 +55,7 @@ export class ExpensesService {
       ]);
       const members = await this.members(tx, rows);
       return paginated(
-        rows.map((r) => toExpenseDto(r, members)),
+        rows.map((r) => toExpenseDto(r, members, auth)),
         total,
         q,
       );
@@ -121,6 +122,7 @@ export class ExpensesService {
         },
         include,
       });
+      await linkPendingAttachments(tx, auth, input.attachmentIds, { expenseId: row.id });
       await this.audit.record(tx, {
         action: 'expense.created',
         entityType: 'expense',
@@ -135,7 +137,7 @@ export class ExpensesService {
         currency: row.currency,
         projectId: row.projectId,
       });
-      return this.dto(tx, row);
+      return this.dto(tx, input.attachmentIds?.length ? await tx.expense.findUniqueOrThrow({ where: { id: row.id }, include }) : row);
     });
   }
 

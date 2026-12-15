@@ -56,8 +56,9 @@ async function renderAt(path: string) {
   });
 }
 
-/** Polls until `predicate` returns a truthy value (lazy routes + fetches resolve asynchronously). */
-async function waitFor<T>(predicate: () => T | null | undefined | false, timeout = 3000): Promise<T> {
+/** Polls until `predicate` returns a truthy value (lazy routes + fetches resolve asynchronously; the first
+ * render of a lazy route compiles it, which can take seconds when the whole suite runs in parallel). */
+async function waitFor<T>(predicate: () => T | null | undefined | false, timeout = 10_000): Promise<T> {
   const start = Date.now();
   for (;;) {
     const value = predicate();
@@ -71,7 +72,7 @@ async function waitFor<T>(predicate: () => T | null | undefined | false, timeout
 
 const text = () => document.body.textContent ?? '';
 
-describe('app shell (smoke)', () => {
+describe('app shell (smoke)', { timeout: 20_000 }, () => {
   beforeEach(() => {
     __resetApiStateForTests();
     queryClient.clear();

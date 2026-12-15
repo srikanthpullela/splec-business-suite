@@ -21,7 +21,7 @@ import {
 } from '@splec/shared';
 import { RequirePermissions } from '../../core/auth/auth.decorators';
 import { ApiZodBody, ApiZodQuery, IdParam, ZBody, ZQuery } from '../../core/validation/zod';
-import { IMAGE_EXTENSIONS } from './idea-images';
+import { FILE_EXTENSIONS } from '../../core/files/file-types';
 import { IdeasService, type UploadedImage } from './ideas.service';
 
 @ApiTags('Ideas')
@@ -180,7 +180,7 @@ export class IdeaImagesController {
     return new StreamableFile(image.data, {
       type: image.contentType,
       length: image.size,
-      disposition: `inline; filename="idea-image-${id.slice(-12)}.${IMAGE_EXTENSIONS[image.contentType]}"`,
+      disposition: `inline; filename="idea-image-${id.slice(-12)}.${FILE_EXTENSIONS[image.contentType]}"`,
     });
   }
 }

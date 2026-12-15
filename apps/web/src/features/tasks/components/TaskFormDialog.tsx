@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import type { z } from 'zod';
-import { createTaskSchema, type TaskDetailDto, type TaskStatus, type TaskType } from '@splec/shared';
+import { createTaskSchema, type AttachmentDto, type TaskDetailDto, type TaskStatus, type TaskType } from '@splec/shared';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FormField, applyApiErrors } from '@/components/ui/form-field';
@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { apiErrorMessage } from '@/lib/api';
+import { AttachmentsField } from '@/features/attachments/components/AttachmentsField';
 import { useMemberOptions, useProjectOptions } from '@/features/projects/api';
 import { useCreateTask } from '../api';
 import { emptyToNull, parseLabels, priorityOptions, severityOptions, statusOptions, typeOptions } from './meta';
@@ -38,6 +39,8 @@ export function TaskFormDialog({ open, onOpenChange, projectId, sprintId, lockPr
   const projects = useProjectOptions(open && !lockProject);
   const members = useMemberOptions();
   const [labels, setLabels] = useState('');
+  const [files, setFiles] = useState<AttachmentDto[]>([]);
+  const [uploading, setUploading] = useState(false);
   const defaults: In = {
     projectId: projectId ?? '',
     sprintId,
@@ -62,6 +65,7 @@ export function TaskFormDialog({ open, onOpenChange, projectId, sprintId, lockPr
     if (open) {
       reset(defaults);
       setLabels('');
+      setFiles([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, projectId, sprintId, defaultType, defaultStatus, parentId, mode]);
@@ -71,7 +75,12 @@ export function TaskFormDialog({ open, onOpenChange, projectId, sprintId, lockPr
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      const task = await create.mutateAsync({ ...values, labels: parseLabels(labels), severity: isBug ? values.severity : null });
+      const task = await create.mutateAsync({
+        ...values,
+        labels: parseLabels(labels),
+        severity: isBug ? values.severity : null,
+        attachmentIds: files.map((f) => f.id),
+      });
       toast.success(`${task.key} created`, { description: task.title });
       onOpenChange(false);
       onCreated?.(task);
@@ -148,6 +157,16 @@ export function TaskFormDialog({ open, onOpenChange, projectId, sprintId, lockPr
             <FormField label="Description" error={errors.description?.message} className="sm:col-span-2" description="Markdown supported.">
               <Textarea rows={4} {...register('description')} />
             </FormField>
+            <div className="space-y-1.5 sm:col-span-2">
+              <p className="text-sm font-medium">Screenshots and files</p>
+              <AttachmentsField
+                attachments={files}
+                canAdd
+                onAdded={(a) => setFiles((list) => [...list, a])}
+                onRemoved={(id) => setFiles((list) => list.filter((f) => f.id !== id))}
+                onUploadingChange={setUploading}
+              />
+            </div>
             <FormField label="Labels" className="sm:col-span-2" description="Comma separated, e.g. frontend, payments">
               <Input value={labels} onChange={(e) => setLabels(e.target.value)} />
             </FormField>
@@ -156,7 +175,7 @@ export function TaskFormDialog({ open, onOpenChange, projectId, sprintId, lockPr
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" loading={isSubmitting}>
+            <Button type="submit" loading={isSubmitting} disabled={uploading}>
               {mode === 'bug' ? 'Report bug' : 'Create task'}
             </Button>
           </DialogFooter>

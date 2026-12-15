@@ -21,9 +21,9 @@ Its first customer is **Elqyra** itself; it is built to be sold to businesses ev
 | Ideas | Directors' discussion board: ideas written in markdown with images (paste or drop), organised in groups; select any passage to ask a question or comment on it, Word-style (threads with replies, resolve and reopen); a discussion below each idea; in-app notifications and director email alerts |
 | CRM | Configurable pipeline Kanban, leads, activities/communication history, follow-ups, lead → client conversion without duplicates, analytics |
 | Clients | Clients, contacts, GSTIN/state, outstanding balances, activity |
-| Projects & delivery | Projects with health scoring, members, milestones; Jira-style tasks/bugs/stories with keys (e.g. `ZER-12`), Kanban, backlog, comments, activity, dependencies |
+| Projects & delivery | Projects with health scoring, members, milestones; Jira-style tasks/bugs/stories with keys (e.g. `ZER-12`), Kanban (the default view), backlog, comments, activity, dependencies, screenshots and PDFs on tickets (paste, drop or upload) |
 | People | Employee directory & profiles, departments, branches, workload & utilization, invitations, deactivation |
-| Finance | GST invoices (CGST/SGST vs IGST, export), sequential FY numbering, issue/cancel, **PDF download & email**, manual payments & receipts, refunds, overdue detection, expenses with approvals, financial reports (management figures, clearly labelled) |
+| Finance | GST invoices (CGST/SGST vs IGST, export), sequential FY numbering, issue/cancel, **PDF download & email**, manual payments & receipts, refunds, overdue detection, expenses with receipts (images or PDFs) and approvals, financial reports (management figures, clearly labelled) |
 | Quotations & proposals | Versioned GST quotations, PDF + email, public approval link (accept/decline), convert to invoice or project without re-typing |
 | Online payments (Beta) | Razorpay per company: public pay links, hosted Checkout (UPI/cards/net banking), signed webhooks, exactly-once reconciliation |
 | Time tracking | Timer, manual entries, weekly timesheets with approvals, billable vs non-billable, estimate vs actual, reports |

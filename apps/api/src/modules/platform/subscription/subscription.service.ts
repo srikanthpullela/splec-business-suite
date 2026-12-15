@@ -10,9 +10,11 @@ import { AuditService } from '../../../core/audit/audit.service';
 import { requireAuth } from '../../../core/auth/auth.decorators';
 import { Db, type Tx } from '../../../core/db/db.service';
 import { assertFound, notFound } from '../../../core/errors/app-errors';
+import { formatBytes, storageLimitBytes, storageUsedBytes } from '../../../core/files/storage';
 import { isFreePlan, planLimits, toPlanDto } from './plan.mapper';
 
 const DAY_MS = 86_400_000;
+const GB = 1024 ** 3;
 export const PAYMENT_COMING_SOON =
   'Online payment for Elqyra plans is coming soon. Contact info@elqyra.com or ask the platform admin to change your plan.';
 const RESOURCE_LABELS: Record<keyof PlanLimits, string> = {
@@ -27,6 +29,7 @@ export interface TenantUsage {
   projects: number;
   integrations: number;
   storageGb: number;
+  storageBytes: number;
 }
 
 /** Tenant-side view of the company's Elqyra subscription (platform billing — not the company's own invoicing). */
@@ -43,13 +46,14 @@ export class SubscriptionService {
   }
 
   static async usage(tx: Tx, tenantId: string): Promise<TenantUsage> {
-    const [employees, projects, connections, endpoints] = await Promise.all([
+    const [employees, projects, connections, endpoints, storageBytes] = await Promise.all([
       tx.membership.count({ where: { tenantId, status: 'ACTIVE', role: { key: { not: 'client' } } } }),
       tx.project.count({ where: { tenantId, deletedAt: null, status: { not: 'CANCELLED' } } }),
       tx.integrationConnection.count({ where: { tenantId, status: { not: 'DISCONNECTED' } } }),
       tx.webhookEndpoint.count({ where: { tenantId, isActive: true } }),
+      storageUsedBytes(tx, tenantId),
     ]);
-    return { employees, projects, integrations: connections + endpoints, storageGb: 0 };
+    return { employees, projects, integrations: connections + endpoints, storageGb: Math.round((storageBytes / GB) * 100) / 100, storageBytes };
   }
 
   static violations(usage: TenantUsage, limits: PlanLimits): PlanLimitViolation[] {
@@ -64,6 +68,7 @@ export class SubscriptionService {
       const sub = assertFound(await tx.subscription.findUnique({ where: { tenantId: auth.tenantId! }, include: { plan: true } }), 'Subscription');
       const usage = await SubscriptionService.usage(tx, auth.tenantId!);
       const limits = planLimits(sub.plan);
+      const storageLimit = await storageLimitBytes(tx, auth.tenantId!);
       const trialDaysLeft =
         sub.status === 'TRIALING' && sub.trialEndsAt ? Math.max(0, Math.ceil((sub.trialEndsAt.getTime() - Date.now()) / DAY_MS)) : null;
       return {
@@ -79,7 +84,13 @@ export class SubscriptionService {
           employees: { used: usage.employees, limit: limits.employees },
           projects: { used: usage.projects, limit: limits.projects },
           integrations: { used: usage.integrations, limit: limits.integrations },
-          storageGb: { used: 0, limit: limits.storageGb, note: 'File storage arrives with Documents (Phase 5)' },
+          storage: {
+            used: usage.storageBytes,
+            limit: storageLimit,
+            note:
+              'Images in ideas, screenshots on tickets and receipts on expenses' +
+              (limits.storageGb === null || storageLimit < limits.storageGb * 1024 ** 3 ? `. This server allows ${formatBytes(storageLimit)} per company.` : ''),
+          },
         },
       };
     });

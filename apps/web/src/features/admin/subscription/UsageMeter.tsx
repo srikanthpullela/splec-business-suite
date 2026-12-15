@@ -2,7 +2,21 @@ import type { ComponentType } from 'react';
 import type { UsageMeter as Meter } from '@splec/shared';
 import { cn } from '@/lib/utils';
 
-export function UsageMeter({ label, unit, meter, icon: Icon }: { label: string; unit?: string; meter: Meter; icon: ComponentType<{ className?: string }> }) {
+export function UsageMeter({
+  label,
+  unit,
+  format,
+  meter,
+  icon: Icon,
+}: {
+  label: string;
+  unit?: string;
+  /** Formats used and limit values (e.g. bytes as MB); replaces `unit`. */
+  format?: (value: number) => string;
+  meter: Meter;
+  icon: ComponentType<{ className?: string }>;
+}) {
+  const show = (n: number) => (format ? format(n) : `${n}${unit ? ` ${unit}` : ''}`);
   const pct = meter.limit ? Math.min(100, Math.round((meter.used / meter.limit) * 100)) : 0;
   const over = meter.limit !== null && meter.used > meter.limit;
   const near = !over && meter.limit !== null && pct >= 80;
@@ -13,8 +27,7 @@ export function UsageMeter({ label, unit, meter, icon: Icon }: { label: string; 
           <Icon className="size-4 text-muted-foreground" /> {label}
         </span>
         <span className={cn('tabular-nums', over ? 'text-destructive' : 'text-muted-foreground')}>
-          {meter.used}
-          {unit ? ` ${unit}` : ''} / {meter.limit === null ? 'Unlimited' : `${meter.limit}${unit ? ` ${unit}` : ''}`}
+          {show(meter.used)} / {meter.limit === null ? 'Unlimited' : show(meter.limit)}
         </span>
       </div>
       <div

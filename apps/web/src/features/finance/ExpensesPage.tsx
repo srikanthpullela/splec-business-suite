@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { Check, Download, Ellipsis, Pencil, Plus, Receipt, Repeat, Search, Trash, Wallet, X } from 'lucide-react';
+import { Check, Download, Ellipsis, Paperclip, Pencil, Plus, Receipt, Repeat, Search, Trash, Wallet, X } from 'lucide-react';
 import { EXPENSE_CATEGORIES, EXPENSE_STATUSES, enumLabel, type ExpenseDto } from '@splec/shared';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ import { useDebouncedValue, useListParams } from '@/lib/hooks';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { fetchAllPages, useExpenseAction, useExpenseSummary, useExpenses, useProjectOptions } from './api';
 import { ExpenseDialog } from './components/ExpenseDialog';
+import { ExpenseReceiptsDialog, useCanAttachToExpense } from './components/ExpenseReceipts';
 import { downloadCsv } from './utils';
 
 type Action = 'approve' | 'reject' | 'mark-paid' | 'delete';
@@ -44,6 +45,8 @@ export default function ExpensesPage() {
   const projects = useProjectOptions(undefined);
   const action = useExpenseAction();
   const [editing, setEditing] = useState<ExpenseDto | null>(null);
+  const [receipts, setReceipts] = useState<ExpenseDto | null>(null);
+  const canAttach = useCanAttachToExpense();
   const [pending, setPending] = useState<{ action: Action; expense: ExpenseDto } | null>(null);
   const [reason, setReason] = useState('');
   const [exporting, setExporting] = useState(false);
@@ -225,6 +228,19 @@ export default function ExpensesPage() {
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 font-medium">
                   <span className="truncate">{e.description}</span>
+                  {e.attachments.length > 0 && (
+                    <Tooltip content={`${e.attachments.length} ${e.attachments.length === 1 ? 'receipt' : 'receipts'}`}>
+                      <button
+                        type="button"
+                        aria-label={`View ${e.attachments.length} ${e.attachments.length === 1 ? 'receipt' : 'receipts'}`}
+                        onClick={(ev) => (ev.stopPropagation(), setReceipts(e))}
+                        className="inline-flex shrink-0 items-center gap-0.5 rounded text-xs font-normal text-muted-foreground hover:text-foreground"
+                      >
+                        <Paperclip className="size-3.5" />
+                        {e.attachments.length}
+                      </button>
+                    </Tooltip>
+                  )}
                   {e.isRecurring && (
                     <Tooltip content="Recurring — automatic scheduling coming soon">
                       <Repeat className="size-3.5 shrink-0 text-muted-foreground" aria-label="Recurring" />
@@ -267,6 +283,12 @@ export default function ExpensesPage() {
               const decide = canDecide(e);
               const items = [
                 can('expenses.update') && e.status !== 'PAID' && { key: 'edit', label: 'Edit', icon: Pencil, onSelect: () => setEditing(e) },
+                (e.attachments.length > 0 || canAttach(e)) && {
+                  key: 'receipts',
+                  label: e.attachments.length ? `Receipts (${e.attachments.length})` : 'Add receipts',
+                  icon: Paperclip,
+                  onSelect: () => setReceipts(e),
+                },
                 decide && (e.status === 'SUBMITTED' || e.status === 'REJECTED') && { key: 'approve', label: 'Approve', icon: Check, onSelect: () => setPending({ action: 'approve', expense: e }) },
                 decide && (e.status === 'SUBMITTED' || e.status === 'APPROVED') && { key: 'reject', label: 'Reject', icon: X, onSelect: () => (setReason(''), setPending({ action: 'reject', expense: e })) },
                 can('expenses.approve') && e.status === 'APPROVED' && { key: 'paid', label: 'Mark as paid', icon: Wallet, onSelect: () => setPending({ action: 'mark-paid', expense: e }) },
@@ -303,6 +325,7 @@ export default function ExpensesPage() {
       </p>
 
       <ExpenseDialog open={dialogOpen} onOpenChange={closeDialog} expense={editing} />
+      <ExpenseReceiptsDialog expense={receipts} onOpenChange={(o) => !o && setReceipts(null)} />
       <ConfirmDialog
         open={!!pending}
         onOpenChange={(o) => !o && setPending(null)}
