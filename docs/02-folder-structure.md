@@ -72,6 +72,7 @@ apps/api/
 │       ├── invitations/
 │       ├── roles/
 │       ├── dashboard/
+│       ├── ideas/               # idea groups, ideas, comments on passages, images
 │       ├── crm/                 # pipeline stages, leads, lead activities, conversion
 │       ├── clients/             # clients + contacts
 │       ├── projects/            # projects, members, milestones, health
@@ -165,6 +166,7 @@ apps/web/
     ├── features/                # one folder per product area
     │   ├── auth/                # login, register wizard, MFA, reset, verify, accept-invite
     │   ├── dashboard/
+    │   ├── ideas/               # ideas list, idea page with Word-style comments, markdown editor
     │   ├── crm/                 # pipeline board (dnd-kit), lead drawer
     │   ├── clients/
     │   ├── projects/

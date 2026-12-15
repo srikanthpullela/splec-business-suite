@@ -21,6 +21,15 @@ export const PERMISSION_GROUPS = [
     permissions: [{ key: 'dashboard.view', label: 'View dashboard' }],
   },
   {
+    module: 'ideas',
+    label: 'Ideas',
+    permissions: [
+      { key: 'ideas.view', label: 'View ideas & discussions' },
+      { key: 'ideas.contribute', label: 'Post ideas, comments & images' },
+      { key: 'ideas.manage', label: 'Manage idea groups & moderate any idea or comment' },
+    ],
+  },
+  {
     module: 'company',
     label: 'Company',
     permissions: [

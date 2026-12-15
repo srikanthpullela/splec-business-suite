@@ -22,6 +22,9 @@ const AccountPage = lazy(() => import('@/features/account/AccountPage'));
 
 // Modules
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'));
+const IdeasPage = lazy(() => import('@/features/ideas/IdeasPage'));
+const IdeaDetailPage = lazy(() => import('@/features/ideas/IdeaDetailPage'));
+const IdeaEditorPage = lazy(() => import('@/features/ideas/IdeaEditorPage'));
 const CrmOverviewPage = lazy(() => import('@/features/crm/CrmOverviewPage'));
 const LeadsPage = lazy(() => import('@/features/crm/LeadsPage'));
 const LeadDetailPage = lazy(() => import('@/features/crm/LeadDetailPage'));
@@ -149,6 +152,10 @@ export const appRoutes: RouteObject[] = [
         children: [
           { index: true, element: <IndexRedirect /> },
           { path: 'dashboard', element: page(DashboardPage, nav('/dashboard')) },
+          { path: 'ideas', element: page(IdeasPage, nav('/ideas')) },
+          { path: 'ideas/new', element: page(IdeaEditorPage, ['ideas.contribute']) },
+          { path: 'ideas/:id', element: page(IdeaDetailPage, nav('/ideas')) },
+          { path: 'ideas/:id/edit', element: page(IdeaEditorPage, ['ideas.contribute']) },
 
           { path: 'crm', element: page(CrmOverviewPage, nav('/crm')) },
           { path: 'crm/leads', element: page(LeadsPage, nav('/crm/leads')) },

@@ -113,6 +113,7 @@ link to the integrations marketplace if a connector alternative is planned). No 
 | Group | Item | Route | Required permission (any of) | Status |
 |---|---|---|---|---|
 | Overview | Dashboard | `/dashboard` | `dashboard.view` | Live |
+| | Ideas | `/ideas` | `ideas.view` | Live (directors by default) |
 | Business | CRM (overview & pipeline) | `/crm` | `leads.view`, `clients.view` | Live |
 | | Leads | `/crm/leads` | `leads.view` | Live |
 | | Clients | `/crm/clients` | `clients.view` | Live |
@@ -271,6 +272,7 @@ throttled server-side.
 | Login | `/login` | Centered card: email, password, "Forgot password?", Sign in; MFA step (6-digit code input) when `mfaRequired`; lockout message with retry time |
 | Register / onboarding wizard | `/register` | Step 1 company (name, business type, country, currency, timezone) → Step 2 owner (name, email, password strength meter, accept terms) → success; post-login checklist on dashboard: verify email, complete company profile (GSTIN, address, invoice prefix), invite team, create first project |
 | Dashboard | `/` | KPI StatCards (open leads, pipeline value, active projects, overdue tasks, invoiced this month, collected this month, outstanding receivables, expenses this month — each labelled with period); charts: revenue invoiced vs collected (12 months), pipeline by stage, tasks by status, projects by health; "My tasks" and "Upcoming follow-ups" lists; **Customize** mode to show/hide/reorder widgets (`PUT /dashboard/layout`). Widgets hidden when the user lacks the permission. |
+| Ideas | `/ideas`, `/ideas/:id`, `/ideas/new`, `/ideas/:id/edit` | List: groups as folders (counts, new/rename/delete), search, sort, idea cards (group, excerpt, author, last activity, open text comments, comment count). Idea page: title, group, author and edit times; the rendered markdown; selecting text shows a **Comment** button that opens a thread in *Comments on the text* (right column from 1280 px, below the idea on smaller screens) with the passage highlighted in amber; clicking a highlight opens its thread; replies, resolve/reopen, *Show resolved*; *Discussion* card below for general comments; deep links `?thread=` / `?comment=` from notifications. Editor: title, group (or new group), markdown with toolbar, preview and images by button, paste or drop; ⌘/Ctrl+Enter saves; unsaved-changes guard; conflict banner when someone else saved first. |
 | CRM pipeline (leads Kanban) | `/crm` | Columns = pipeline stages with count + total budget; cards show title, company, budget, assignee avatar, follow-up date (red if overdue); drag to move (`POST /leads/:id/move`); filter bar (assignee, source, tag); "+ Lead" sheet; Won/Lost prompts (lost reason) |
 | Lead detail | `/crm/leads/:id` (drawer) | Header with stage selector; fields; activity timeline with composer (note/call/email/meeting/follow-up); **Convert to client** action |
 | Clients list / detail | `/clients`, `/clients/:id` | Table (name, type, status, owner, projects, outstanding); detail header with key facts, tabs: Overview, Contacts, Projects, Invoices, Activity |

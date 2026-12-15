@@ -791,6 +791,66 @@ erDiagram
 
 Task `actual_hours` is computed from that task's time entries.
 
+## 5b. Ideas
+
+```mermaid
+erDiagram
+  idea_groups |o--o{ ideas : groups
+  ideas ||--o{ idea_comments : "discussed in"
+  idea_comments |o--o{ idea_comments : "replies (parent_id)"
+  ideas |o--o{ idea_images : "shows"
+  memberships |o--o{ ideas : "author / last editor"
+  memberships |o--o{ idea_comments : "author / resolver"
+
+  idea_groups {
+    uuid id PK
+    uuid tenant_id FK
+    string name "UK with tenant_id"
+    string description
+    string color "#rrggbb"
+    uuid created_by_id FK
+  }
+  ideas {
+    uuid id PK
+    uuid tenant_id FK
+    uuid group_id FK "null = no group; set null when the group is deleted"
+    string title
+    text body "markdown"
+    string excerpt "plain-text preview for lists and notifications"
+    uuid author_id FK
+    uuid updated_by_id FK
+    datetime last_activity_at "edits and comments"
+    datetime updated_at "content edits only: optimistic-concurrency token"
+  }
+  idea_comments {
+    uuid id PK
+    uuid tenant_id FK
+    uuid idea_id FK
+    uuid parent_id FK "reply: the thread's first comment"
+    uuid author_id FK
+    text body "markdown"
+    string anchor_quote "thread on a passage: the quoted text"
+    string anchor_prefix "up to 64 characters before it"
+    string anchor_suffix "up to 64 characters after it"
+    int anchor_start "offset in the rendered text when quoted"
+    datetime resolved_at
+    uuid resolved_by_id FK
+    datetime edited_at
+  }
+  idea_images {
+    uuid id PK
+    uuid tenant_id FK
+    uuid idea_id FK "null until saved into an idea or comment"
+    uuid uploaded_by_id FK
+    string content_type "png, jpeg, webp or gif (sniffed)"
+    int size
+    bytes data
+  }
+```
+
+Deleting an idea deletes its comments and images; deleting a thread's first comment deletes its
+replies. Images never saved into an idea are removed after 7 days.
+
 ## 6. Index strategy
 
 Every tenant table's secondary indexes start with `tenant_id`, matching the RLS predicate and the

@@ -167,6 +167,10 @@ rejects cross-tenant references.
 
 ## 8. File storage (Planned P5)
 
+Images pasted into **Ideas** (MVP) are the exception: they are stored in the `idea_images` table
+(tenant-scoped, forced RLS like every tenant table) and served only through `GET /idea-images/:id`
+after a tenant-scoped lookup and an `ideas.view` check. Other companies get `404`.
+
 - Object keys: `tenants/{tenantId}/{module}/{entityId}/{uuid}-{sanitisedName}`. Keys are generated
   server-side; client-supplied paths are never used.
 - Bucket is private. Downloads use **short-lived signed URLs** (≤ 5 min) generated only after an

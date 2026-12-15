@@ -47,6 +47,8 @@ export const DOMAIN_EVENTS = [
   'release.released',
   'portal.support_requested',
   'portal.comment_added',
+  'idea.created',
+  'idea.commented',
   'integration.connected',
   'integration.error',
   'integration.disconnected',

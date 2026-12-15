@@ -145,7 +145,7 @@ Permission column notation (matches `apps/api/src/core/auth/auth.decorators.ts`)
 | Method | Path | Permission | Status |
 |---|---|---|---|
 | GET | `/roles` | `roles.view` | MVP |
-| GET | `/roles/permissions` | `roles.view` | MVP — catalog (`PERMISSION_GROUPS`, 70 keys) |
+| GET | `/roles/permissions` | `roles.view` | MVP — catalog (`PERMISSION_GROUPS`, 73 keys) |
 | POST | `/roles` | `roles.manage` | MVP |
 | PATCH | `/roles/:id` | `roles.manage` | MVP — owner role immutable |
 | DELETE | `/roles/:id` | `roles.manage` | MVP — custom & unused only |
@@ -367,6 +367,29 @@ Planned (P5 remainder): portal documents, client feedback/CSAT.
 | GET | `/audit-logs/filters` | `audit.view` | MVP |
 | GET | `/search?q=` | Member (results permission-filtered) | MVP |
 
+### 2.11a Ideas
+
+The directors' discussion board ([09-module-specs.md §25](09-module-specs.md#25-ideas)). Where the
+notes say "author", others need `ideas.manage` (`403 IDEA_EDIT_FORBIDDEN` / `IDEA_GROUP_FORBIDDEN`).
+
+| Method | Path | Permission | Status |
+|---|---|---|---|
+| GET | `/idea-groups` | `ideas.view` | MVP — groups with idea counts, plus `totalIdeas` and `ungroupedIdeas` |
+| POST | `/idea-groups` | `ideas.contribute` | MVP — name unique per company, ignoring case (`409 IDEA_GROUP_EXISTS`) |
+| PATCH / DELETE | `/idea-groups/:id` | `ideas.contribute` | MVP — creator; deleting keeps the ideas, without a group |
+| GET | `/ideas?q=&groupId=&sort=` | `ideas.view` | MVP — most recent activity first; `groupId=none` for ideas without a group; `q` searches title and text |
+| POST | `/ideas` | `ideas.contribute` | MVP — `{ title, body (markdown, ≤ 100,000 chars), groupId? }`; publishes `idea.created` |
+| GET | `/ideas/:id` | `ideas.view` | MVP |
+| PATCH | `/ideas/:id` | `ideas.contribute` | MVP — author; send `baseUpdatedAt` (the `updatedAt` you started from): `409 IDEA_CHANGED` if someone saved since |
+| DELETE | `/ideas/:id` | `ideas.contribute` | MVP — author; deletes its comments and images |
+| GET | `/ideas/:id/comments` | `ideas.view` | MVP — oldest first; `anchor` marks a thread on a passage, `parentId` a reply |
+| POST | `/ideas/:id/comments` | `ideas.contribute` | MVP — `{ body }`, `{ body, anchor: { quote, prefix, suffix, start? } }` or `{ body, parentId }` (a reply reopens a resolved thread); publishes `idea.commented` |
+| PATCH | `/idea-comments/:id` | `ideas.contribute` | MVP — the comment's author only (`403 COMMENT_EDIT_FORBIDDEN`) |
+| DELETE | `/idea-comments/:id` | `ideas.contribute` | MVP — author or `ideas.manage`; a thread's first comment takes its replies |
+| POST | `/idea-comments/:id/resolve` · `/idea-comments/:id/reopen` | `ideas.contribute` | MVP — threads on a passage only (`400 NOT_A_THREAD`) |
+| POST | `/idea-images` | `ideas.contribute` | MVP — multipart `file`; PNG, JPEG, WebP or GIF judged by the bytes (never SVG; `400 UNSUPPORTED_IMAGE`), ≤ 5 MB (`413`), 200 MB per company (`413 IMAGE_QUOTA_EXCEEDED`); returns `{ id, url }` for the markdown |
+| GET | `/idea-images/:id` | `ideas.view` | MVP — `Cache-Control: private, max-age=31536000, immutable`; the web app fetches it with the bearer token |
+
 ### 2.12 Integrations & webhooks
 
 | Method | Path | Permission | Status / notes |
@@ -510,6 +533,8 @@ records; consumers fetch more within the tenant if needed.
 | `release.released` | `{ releaseId, name, version, projectId, … }` |
 | `portal.support_requested` | `{ taskId, key, title, projectId, clientId, priority }` |
 | `portal.comment_added` | `{ taskId, key, title, projectId, clientId, commentId }` |
+| `idea.created` | `{ ideaId, title, group?, description (excerpt), authorMembershipId, actorMembershipId }` |
+| `idea.commented` | `{ ideaId, commentId, threadId?, kind: "comment" \| "text" \| "reply", title, group?, quote?, comment (excerpt), authorMembershipId (the idea's author), actorMembershipId }` |
 | `integration.connected` | `{ connectionId, provider }` |
 | `integration.error` | `{ connectionId, provider, error }` |
 | `integration.disconnected` | `{ connectionId, provider, revoked: boolean }` |

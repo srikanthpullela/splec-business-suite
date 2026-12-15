@@ -18,6 +18,7 @@ import { GatewaysModule } from './modules/gateways/gateways.module';
 import { PortalModule } from './modules/portal/portal.module';
 import { QuotesModule } from './modules/quotes/quotes.module';
 import { TimeModule } from './modules/time/time.module';
+import { IdeasModule } from './modules/ideas/ideas.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { TimeModule } from './modules/time/time.module';
     AgileModule,
     ConnectorsModule,
     PortalModule,
+    IdeasModule,
   ],
   controllers: [HealthController],
   providers: [

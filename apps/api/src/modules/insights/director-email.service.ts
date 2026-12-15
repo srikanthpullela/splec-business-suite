@@ -40,9 +40,11 @@ const ALERTS: Partial<Record<DomainEventType, Alert>> = {
   'member.joined': { permission: 'employees.view', route: '/people/employees' },
   'member.removed': { permission: 'employees.view', route: '/people/employees' },
   'member.invited': { permission: 'employees.view', route: '/people/employees' },
+  'idea.created': { permission: 'ideas.view', route: '/ideas/', id: 'ideaId' },
+  'idea.commented': { permission: 'ideas.view', route: '/ideas/', id: 'ideaId' },
 };
 
-const DETAILS = ['key', 'title', 'name', 'code', 'description', 'status', 'priority', 'category', 'amount', 'total', 'balanceDue', 'currency', 'invoiceNumber', 'dueDate'] as const;
+const DETAILS = ['key', 'title', 'name', 'code', 'description', 'status', 'priority', 'category', 'amount', 'total', 'balanceDue', 'currency', 'invoiceNumber', 'dueDate', 'group', 'quote', 'comment'] as const;
 const OPEN = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'CODE_REVIEW', 'TESTING', 'BLOCKED'] as const;
 const DAY = 86_400_000;
 

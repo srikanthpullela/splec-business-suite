@@ -298,6 +298,199 @@
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * Ideas: rendered markdown of ideas and comments, and the passages directors
+ * commented on (CSS Custom Highlight API, so the text's DOM stays untouched).
+ * ------------------------------------------------------------------------- */
+@layer components {
+  .idea-prose {
+    font-size: 0.9375rem;
+    line-height: 1.7;
+    overflow-wrap: break-word;
+  }
+  .idea-prose > :first-child {
+    margin-top: 0;
+  }
+  .idea-prose > :last-child {
+    margin-bottom: 0;
+  }
+  .idea-prose :where(p, ul, ol, blockquote, pre, table, hr) {
+    margin: 0.85em 0;
+  }
+  .idea-prose :where(h1, h2, h3, h4, h5, h6) {
+    margin: 1.6em 0 0.5em;
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .idea-prose h1 {
+    font-size: 1.5em;
+  }
+  .idea-prose h2 {
+    font-size: 1.27em;
+  }
+  .idea-prose h3 {
+    font-size: 1.1em;
+  }
+  .idea-prose :where(h4, h5, h6) {
+    font-size: 1em;
+  }
+  .idea-prose :where(ul, ol) {
+    padding-left: 1.5em;
+  }
+  .idea-prose ul {
+    list-style: disc;
+  }
+  .idea-prose ol {
+    list-style: decimal;
+  }
+  .idea-prose li {
+    margin: 0.25em 0;
+  }
+  .idea-prose li > :where(ul, ol, p) {
+    margin: 0.25em 0;
+  }
+  .idea-prose li::marker {
+    color: var(--muted-foreground);
+  }
+  .idea-prose .contains-task-list {
+    list-style: none;
+    padding-left: 0.2em;
+  }
+  .idea-prose .task-list-item input[type='checkbox'] {
+    margin: 0 0.5em 0.15em 0;
+    vertical-align: middle;
+    accent-color: var(--primary);
+  }
+  .idea-prose a {
+    color: var(--primary);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--primary) 40%, transparent);
+    text-underline-offset: 2px;
+  }
+  .idea-prose a:hover {
+    text-decoration-color: currentColor;
+  }
+  .idea-prose strong {
+    font-weight: 600;
+  }
+  .idea-prose blockquote {
+    border-left: 3px solid var(--border);
+    padding-left: 1em;
+    color: var(--muted-foreground);
+  }
+  .idea-prose code {
+    border-radius: 0.3em;
+    background: var(--muted);
+    padding: 0.12em 0.35em;
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+  }
+  .idea-prose pre {
+    overflow-x: auto;
+    border-radius: var(--radius-lg);
+    background: var(--muted);
+    padding: 0.85em 1em;
+    font-size: 0.875em;
+    line-height: 1.55;
+  }
+  .idea-prose pre code {
+    background: none;
+    padding: 0;
+    font-size: inherit;
+  }
+  .idea-prose hr {
+    margin: 1.75em 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+  .idea-prose table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 0.925em;
+  }
+  .idea-prose :where(th, td) {
+    border: 1px solid var(--border);
+    padding: 0.4em 0.75em;
+    text-align: left;
+  }
+  .idea-prose th {
+    background: var(--subtle);
+    font-weight: 600;
+  }
+  .idea-prose img {
+    display: block;
+    /* Screenshots from high-density screens would otherwise show at twice their size; click to open in full. */
+    max-width: min(100%, 44rem);
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+  .idea-prose .idea-image-link {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: top;
+  }
+  .idea-prose .idea-image-loading {
+    display: block;
+    width: min(100%, 28rem);
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius-lg);
+    background: var(--muted);
+    animation: idea-image-pulse 1.6s ease-in-out infinite;
+  }
+  .idea-prose .idea-image-missing {
+    display: inline-flex;
+    width: 8rem;
+    height: 5rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed var(--input);
+    border-radius: var(--radius-lg);
+    color: var(--muted-foreground);
+    vertical-align: top;
+  }
+  .idea-prose-compact {
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+  .idea-prose-compact :where(p, ul, ol, blockquote, pre, table, hr) {
+    margin: 0.5em 0;
+  }
+  .idea-prose-compact :where(h1, h2, h3, h4, h5, h6) {
+    margin: 0.9em 0 0.3em;
+    font-size: 1em;
+  }
+  .idea-prose-compact img {
+    width: auto;
+    max-height: 20rem;
+  }
+
+  @keyframes idea-image-pulse {
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+/* Brand amber; the dark theme's stronger tint takes white text to keep AA contrast. */
+::highlight(idea-thread) {
+  background-color: rgb(242 181 68 / 0.3);
+}
+::highlight(idea-thread-active) {
+  background-color: rgb(242 181 68 / 0.6);
+}
+.dark ::highlight(idea-thread) {
+  background-color: rgb(242 181 68 / 0.18);
+}
+.dark ::highlight(idea-thread-active) {
+  background-color: rgb(242 181 68 / 0.34);
+  color: #ffffff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

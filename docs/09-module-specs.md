@@ -36,6 +36,7 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 | 22 | SaaS Subscription & Billing | MVP (partial) — billing P8 |
 | 23 | Platform Admin | MVP |
 | 24 | Audit & Security | MVP |
+| 25 | Ideas | MVP |
 
 ---
 
@@ -594,3 +595,33 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
   tenant status/plan edits, exports and deletions.
 - **Tests:** audit row written in same tx (rolled back with failures); secrets redacted; viewer
   scoped to tenant.
+
+## 25. Ideas
+
+- **Status:** MVP.
+- **Purpose:** A shared space where the directors write up ideas, question any passage of them and
+  discuss them until they decide.
+- **Frontend screens:** Ideas (left menu, under Overview): groups as folders with idea counts,
+  search, sort and idea cards (excerpt, author, open text comments, comment count); Idea page:
+  the rendered markdown on the left; *Comments on the text* on the right, Word-style: select any
+  passage, click **Comment**, and a thread opens next to the highlighted text, with replies and
+  resolve/reopen; *Discussion* below for general comments; Idea editor (title, group, markdown
+  with formatting toolbar, preview, images by button, paste or drag-and-drop; warns before
+  overwriting someone else's newer save and before leaving with unsaved changes).
+- **Backend services:** `IdeasService` (groups, ideas, comments, images; optimistic concurrency
+  on `ideas.updated_at`; image type sniffed from the file's bytes, never SVG; unused uploads
+  removed after 7 days; 200 MB of images per company). Notifications and director email alerts for
+  `idea.created` / `idea.commented` through the outbox.
+- **Database tables:** `idea_groups`, `ideas`, `idea_comments` (a thread on a passage stores the
+  quoted text plus up to 64 characters around it, so it is found again after edits; replies point
+  to the thread's first comment), `idea_images` (bytes in Postgres, deleted with their idea).
+- **API endpoints:** `/idea-groups`, `/ideas`, `/ideas/:id/comments`, `/idea-comments/:id`
+  (+ `/resolve`, `/reopen`), `/idea-images` (see [07-api-design.md §2.11a](07-api-design.md#211a-ideas)).
+- **Permissions:** `ideas.view`, `ideas.contribute`, `ideas.manage`; Owner and Admin by default
+  (see [05-roles-permissions.md](05-roles-permissions.md#ideas)).
+- **Dependencies:** Events, Notifications, Mail (director alerts).
+- **External integrations:** none.
+- **Tests:** `apps/api/test/ideas.e2e-spec.ts` (groups, filters, threads and replies,
+  resolve/reopen, edit/delete rules, permissions, 409 on stale edits, image sniffing and limits,
+  notifications and director email, tenant isolation); web unit tests for anchoring passages and
+  markdown editing.

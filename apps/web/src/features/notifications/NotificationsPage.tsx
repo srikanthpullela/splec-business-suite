@@ -9,7 +9,9 @@ import {
   CheckCheck,
   CircleCheck,
   Flag,
+  Lightbulb,
   ListTodo,
+  MessageSquareQuote,
   Plug,
   Receipt,
   Target,
@@ -49,6 +51,8 @@ const TYPE_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   'invoice.overdue': Receipt,
   'member.joined': UserPlus,
   'integration.error': Plug,
+  'idea.created': Lightbulb,
+  'idea.commented': MessageSquareQuote,
 };
 
 const TYPE_TONE: Record<string, string> = {

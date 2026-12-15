@@ -79,6 +79,8 @@ export class NotificationAutomation implements OnModuleInit {
     on('invoice.overdue', (tx, e) => this.invoiceOverdue(tx, e));
     on('member.joined', (tx, e, a) => this.memberJoined(tx, e, a));
     on('integration.error', (tx, e) => this.integrationError(tx, e));
+    on('idea.created', (tx, e, a) => this.ideaCreated(tx, e, a));
+    on('idea.commented', (tx, e, a) => this.ideaCommented(tx, e, a));
   }
 
   /** Builds + persists notifications for one event. Public for tests. */
@@ -383,6 +385,67 @@ export class NotificationAutomation implements OnModuleInit {
       body: error,
       link: '/integrations/connected',
       data: { connectionId: conn?.id ?? null, provider: conn?.provider ?? str(e.data, 'provider') },
+    }));
+  }
+
+  private loadIdea(tx: Tx, tenantId: string, data: Record<string, unknown>) {
+    const id = str(data, 'ideaId', 'id');
+    if (!isUuid(id)) return Promise.resolve(null);
+    return tx.idea.findFirst({ where: { id, tenantId }, select: { id: true, title: true, authorId: true } });
+  }
+
+  /** Everyone who can see ideas (the directors, by default) hears about a new one. */
+  private async ideaCreated(tx: Tx, e: DomainEventEnvelope, actor: Actor | null): Promise<Draft[]> {
+    const idea = await this.loadIdea(tx, e.tenantId, e.data);
+    if (!idea) return [];
+    const recipients = await this.withPermission(tx, e.tenantId, ['ideas.view']);
+    const group = str(e.data, 'group');
+    return recipients
+      .filter((r) => r.id !== actor?.id)
+      .map((recipient) => ({
+        recipient,
+        type: 'idea.created',
+        title: `${actor?.name ?? 'Someone'} shared a new idea: ${idea.title}`,
+        body: str(e.data, 'description') ?? (group ? `In ${group}` : null),
+        link: `/ideas/${idea.id}`,
+        data: { ideaId: idea.id },
+      }));
+  }
+
+  /** The idea's author and everyone who has taken part in its discussion (who can still see ideas). */
+  private async ideaCommented(tx: Tx, e: DomainEventEnvelope, actor: Actor | null): Promise<Draft[]> {
+    const idea = await this.loadIdea(tx, e.tenantId, e.data);
+    if (!idea) return [];
+    const actorId = actor?.id ?? str(e.data, 'actorMembershipId');
+    const participants = await tx.ideaComment.findMany({
+      where: { tenantId: e.tenantId, ideaId: idea.id, authorId: { not: null } },
+      select: { authorId: true },
+      distinct: ['authorId'],
+    });
+    const ids = [...new Set([idea.authorId, ...participants.map((p) => p.authorId)])].filter((id): id is string => !!id && id !== actorId);
+    if (!ids.length) return [];
+    const recipients = await this.withPermission(tx, e.tenantId, ['ideas.view'], { id: { in: ids } });
+    const who = actor?.name ?? 'Someone';
+    const kind = str(e.data, 'kind') ?? 'comment';
+    const quote = str(e.data, 'quote');
+    const quoted = quote ? `“${truncate(quote.replace(/\s+/g, ' '), 60)}”` : null;
+    const title =
+      kind === 'text' && quoted
+        ? `${who} commented on ${quoted} in ${idea.title}`
+        : kind === 'reply'
+          ? `${who} replied${quoted ? ` about ${quoted}` : ''} in ${idea.title}`
+          : `${who} commented on ${idea.title}`;
+    const commentId = str(e.data, 'commentId');
+    const threadId = str(e.data, 'threadId');
+    const target = kind === 'comment' ? (isUuid(commentId) ? `?comment=${commentId}` : '') : isUuid(threadId) ? `?thread=${threadId}` : '';
+    const comment = str(e.data, 'comment');
+    return recipients.map((recipient) => ({
+      recipient,
+      type: 'idea.commented',
+      title,
+      body: comment ? truncate(comment, 200) : null,
+      link: `/ideas/${idea.id}${target}`,
+      data: { ideaId: idea.id, commentId, threadId, kind },
     }));
   }
 }

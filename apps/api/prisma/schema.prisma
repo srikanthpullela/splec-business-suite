@@ -382,6 +382,10 @@ model Tenant {
   externalLinks     ExternalLink[]
   repositoryLinks   RepositoryLink[]
   portalAccess      ClientPortalAccess[]
+  ideaGroups        IdeaGroup[]
+  ideas             Idea[]
+  ideaComments      IdeaComment[]
+  ideaImages        IdeaImage[]
 
   @@map("tenants")
 }
@@ -617,6 +621,12 @@ model Membership {
   timeEntries        TimeEntry[]
   timesheets         Timesheet[]      @relation("TimesheetOwner")
   portalAccess       ClientPortalAccess?
+  ideaGroupsCreated  IdeaGroup[]      @relation("IdeaGroupCreator")
+  ideasAuthored      Idea[]           @relation("IdeaAuthor")
+  ideasEdited        Idea[]           @relation("IdeaEditor")
+  ideaComments       IdeaComment[]    @relation("IdeaCommentAuthor")
+  ideaResolutions    IdeaComment[]    @relation("IdeaCommentResolver")
+  ideaImages         IdeaImage[]      @relation("IdeaImageUploader")
 
   @@unique([tenantId, userId])
   @@index([userId])
@@ -1664,4 +1674,103 @@ model ClientPortalAccess {
 
   @@index([tenantId, clientId])
   @@map("client_portal_access")
+}
+
+// ─────────────────── Ideas: directors' discussion space ───────────────────
+
+/// A folder of ideas (e.g. "Strategy 2027"). Deleting a group keeps its ideas (they become ungrouped).
+model IdeaGroup {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String
+  description String?
+  color       String?
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy Membership? @relation("IdeaGroupCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  ideas     Idea[]
+
+  @@unique([tenantId, name])
+  @@map("idea_groups")
+}
+
+/// A markdown document directors discuss. `updated_at` changes only when the content is edited
+/// (it is the optimistic-concurrency token); comments move `last_activity_at`.
+model Idea {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  groupId        String?  @map("group_id") @db.Uuid
+  title          String
+  body           String   @default("")
+  excerpt        String   @default("")
+  authorId       String?  @map("author_id") @db.Uuid
+  updatedById    String?  @map("updated_by_id") @db.Uuid
+  lastActivityAt DateTime @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  group     IdeaGroup?    @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  author    Membership?   @relation("IdeaAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  updatedBy Membership?   @relation("IdeaEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  comments  IdeaComment[]
+  images    IdeaImage[]
+
+  @@index([tenantId, lastActivityAt])
+  @@index([tenantId, groupId, lastActivityAt])
+  @@map("ideas")
+}
+
+/// A comment on an idea. A thread's first comment may quote a passage of the idea (`anchor_*`,
+/// like a Word comment); replies point at that first comment and are deleted with it.
+model IdeaComment {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  ideaId       String    @map("idea_id") @db.Uuid
+  parentId     String?   @map("parent_id") @db.Uuid
+  authorId     String?   @map("author_id") @db.Uuid
+  body         String
+  anchorQuote  String?   @map("anchor_quote")
+  anchorPrefix String?   @map("anchor_prefix")
+  anchorSuffix String?   @map("anchor_suffix")
+  anchorStart  Int?      @map("anchor_start")
+  resolvedAt   DateTime? @map("resolved_at") @db.Timestamptz(3)
+  resolvedById String?   @map("resolved_by_id") @db.Uuid
+  editedAt     DateTime? @map("edited_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  idea       Idea          @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  parent     IdeaComment?  @relation("IdeaCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies    IdeaComment[] @relation("IdeaCommentReplies")
+  author     Membership?   @relation("IdeaCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  resolvedBy Membership?   @relation("IdeaCommentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, ideaId, createdAt])
+  @@index([parentId])
+  @@map("idea_comments")
+}
+
+/// An image pasted into an idea or comment, kept in the database (there is no object storage on the
+/// free tier). Linked to the idea when the text that references it is saved; deleted with the idea.
+model IdeaImage {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  ideaId       String?  @map("idea_id") @db.Uuid
+  uploadedById String?  @map("uploaded_by_id") @db.Uuid
+  contentType  String   @map("content_type")
+  size         Int
+  data         Bytes
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  idea       Idea?       @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  uploadedBy Membership? @relation("IdeaImageUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, ideaId])
+  @@index([tenantId, createdAt])
+  @@map("idea_images")
 }

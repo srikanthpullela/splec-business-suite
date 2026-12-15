@@ -76,7 +76,9 @@ Neon free tier facts (checked December 2026): **no expiry**; per project 1 GB of
 (about 400 hours at the smallest size, 0.25 CU), 5 GB of public network transfer a month and a 6-hour restore window.
 The compute **scales to zero after 5 minutes idle** (can't be disabled on Free). While the Render service is awake the
 outbox polls the database every 2 s, so Neon stays awake too and sleeps about 5 minutes after Render does. Keep the
-compute size at 0.25 CU so the hours last.
+compute size at 0.25 CU so the hours last. Images pasted into **Ideas** are stored in the database too (the browser
+shrinks photos to at most 2000 px first; the API caps them at 5 MB each and 200 MB per company), so they count
+toward the 1 GB.
 
 ### A. Render Blueprint + Neon (recommended)
 
