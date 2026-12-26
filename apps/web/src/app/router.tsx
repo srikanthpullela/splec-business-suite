@@ -22,6 +22,7 @@ const AccountPage = lazy(() => import('@/features/account/AccountPage'));
 
 // Modules
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'));
+const BusinessesPage = lazy(() => import('@/features/dashboard/BusinessesPage'));
 const IdeasPage = lazy(() => import('@/features/ideas/IdeasPage'));
 const IdeaDetailPage = lazy(() => import('@/features/ideas/IdeaDetailPage'));
 const IdeaEditorPage = lazy(() => import('@/features/ideas/IdeaEditorPage'));
@@ -155,6 +156,7 @@ export const appRoutes: RouteObject[] = [
         children: [
           { index: true, element: <IndexRedirect /> },
           { path: 'dashboard', element: page(DashboardPage, nav('/dashboard')) },
+          { path: 'businesses', element: page(BusinessesPage) },
           { path: 'ideas', element: page(IdeasPage, nav('/ideas')) },
           { path: 'ideas/new', element: page(IdeaEditorPage, ['ideas.contribute']) },
           { path: 'ideas/:id', element: page(IdeaDetailPage, nav('/ideas')) },

@@ -15,8 +15,10 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, enumOptions } from '@/components/ui/select';
 import { apiErrorMessage } from '@/lib/api';
+import { useSession } from '@/lib/auth';
 import { useDebouncedValue, useListParams } from '@/lib/hooks';
 import { formatDate, formatRelative } from '@/lib/utils';
+import { useOpenBusiness } from '@/features/dashboard/useOpenBusiness';
 import { usePlatformPlans, usePlatformTenants, useUpdatePlatformTenant } from './api';
 
 type Action = { kind: 'status'; tenant: PlatformTenantDto; to: 'ACTIVE' | 'SUSPENDED' | 'CANCELLED' } | { kind: 'plan'; tenant: PlatformTenantDto } | { kind: 'trial'; tenant: PlatformTenantDto };
@@ -112,6 +114,8 @@ function TrialDialog({ tenant, onClose }: { tenant: PlatformTenantDto | null; on
 }
 
 export default function PlatformTenantsPage() {
+  const session = useSession();
+  const { open, opening } = useOpenBusiness();
   const { params, setPage, setPageSize, setSearch, filter, setFilter } = useListParams();
   const [term, setTerm] = useState(params.q ?? '');
   const debounced = useDebouncedValue(term, 300);
@@ -135,9 +139,9 @@ export default function PlatformTenantsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Tenants" description="Every company on Elqyra — status, plan and size." />
+      <PageHeader title="Businesses" description="Every company on Elqyra — status, plan and size." />
       <Alert variant="info" title="Metadata only">
-        Platform admins cannot view company business data. This console shows account metadata and counts — never clients, invoices, tasks or other records.
+        This console shows account metadata and counts, not business records. Opening a dashboard requires an active membership and dashboard permission in that company; platform administrator status alone does not grant access.
       </Alert>
       <div className="flex flex-wrap gap-2">
         <Input leading={<Search className="size-4" />} placeholder="Search name or slug…" value={term} onChange={(e) => setTerm(e.target.value)} className="w-64" aria-label="Search tenants" />
@@ -200,6 +204,16 @@ export default function PlatformTenantsPage() {
           { id: 'projects', header: 'Projects', align: 'right', hideOnMobile: true, cell: (t) => <span className="tabular-nums">{t.projectCount}</span> },
           { id: 'owner', header: 'Owner', hideOnMobile: true, cell: (t) => <span className="text-sm">{t.ownerEmail ?? '—'}</span> },
           { id: 'created', header: 'Created', hideOnMobile: true, cell: (t) => formatDate(t.createdAt) },
+          {
+            id: 'dashboard',
+            header: 'Dashboard',
+            cell: (t) => {
+              const isMember = session.memberships.some((m) => m.tenantId === t.id && m.status === 'ACTIVE');
+              if (!isMember) return <span className="text-xs text-muted-foreground">Membership required</span>;
+              if (t.status === 'SUSPENDED' || t.status === 'CANCELLED') return <span className="text-xs text-muted-foreground">Company unavailable</span>;
+              return <Button size="sm" variant="outline" disabled={!!opening} loading={opening === t.id} onClick={() => void open(t.id, t.name)}>Open</Button>;
+            },
+          },
           {
             id: 'actions',
             header: <span className="sr-only">Actions</span>,

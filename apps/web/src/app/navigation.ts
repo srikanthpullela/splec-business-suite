@@ -101,6 +101,15 @@ export const NAV_SECTIONS: NavSection[] = [
         keywords: ['home', 'overview', 'kpi'],
       },
       {
+        id: 'my-businesses',
+        label: 'My businesses',
+        path: '/businesses',
+        icon: Building,
+        status: 'live',
+        description: 'Open the businesses you belong to.',
+        keywords: ['companies', 'switch', 'dashboard'],
+      },
+      {
         id: 'ideas',
         label: 'Ideas',
         path: '/ideas',
@@ -480,7 +489,7 @@ export const NAV_SECTIONS: NavSection[] = [
       },
       {
         id: 'platform-tenants',
-        label: 'Tenants',
+        label: 'Businesses',
         path: '/platform/tenants',
         icon: Server,
         status: 'live',

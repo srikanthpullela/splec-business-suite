@@ -117,7 +117,9 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 
 - **Status:** MVP
 - **Purpose:** Real-time KPIs and charts aggregated from live records, customizable per user.
-- **Frontend screens:** Dashboard with widget grid & customize mode.
+- **Frontend screens:** Dashboard with widget grid & customize mode; My businesses lists active
+  memberships and opens each permitted dashboard. Platform admins can list all business accounts,
+  but opening a dashboard still requires an active membership and that company's dashboard permission.
 - **Backend services:** `DashboardService` (aggregate SQL per module inside tenant tx; only for
   modules the user may see; each KPI returns `{value, period, currency?, label}`), layout get/put.
 - **Database tables:** reads leads, pipeline_stages, projects, tasks, milestones, invoices,
