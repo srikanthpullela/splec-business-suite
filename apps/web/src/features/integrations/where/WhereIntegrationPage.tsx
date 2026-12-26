@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -61,29 +61,21 @@ export default function WhereIntegrationPage() {
 }
 
 function MemberConfiguration() {
-  const [secret, setSecret] = useState('');
-  const [pending, setPending] = useState(false);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setPending(true);
-    try {
-      await api.put('/integrations/where/members/configuration', { secret: secret.trim() }, { cache: 'no-store' });
-      toast.success('WHERE member access configured');
-    } catch (error) {
-      toast.error("Couldn't configure WHERE member access", { description: apiErrorMessage(error) });
-    } finally {
-      setSecret('');
-      setPending(false);
-    }
-  }
+  const [status, setStatus] = useState<'loading' | 'configured' | 'unconfigured' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setStatus('loading');
+    api.get<{ configured: boolean }>('/integrations/where/members/status', { signal: controller.signal, cache: 'no-store' })
+      .then((result) => { if (!controller.signal.aborted) setStatus(result.configured ? 'configured' : 'unconfigured'); })
+      .catch(() => { if (!controller.signal.aborted) setStatus('error'); });
+    return () => controller.abort();
+  }, [attempt]);
   return <Card>
-    <CardHeader><CardTitle>Owner-only WHERE members</CardTitle><CardDescription>Configure a separate members secret for this WHERE project. Member details are available only to company owners.</CardDescription></CardHeader>
-    <CardContent><form className="space-y-4" onSubmit={(event) => void submit(event)}>
-      <FormField label="WHERE members secret" required description="A separate 64-character lowercase hexadecimal secret configured on the WHERE members function.">
-        <Input required type="password" pattern="[a-f0-9]{64}" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" spellCheck={false} />
-      </FormField>
-      <Button type="submit" loading={pending}>Save member access</Button>
-    </form></CardContent>
+    <CardHeader><CardTitle>Owner-only WHERE members</CardTitle><CardDescription>Member details are available only to company owners. A separate members secret must be provisioned securely through the backend, not entered in the browser.</CardDescription></CardHeader>
+    <CardContent className="space-y-2">
+      <p className="text-sm">{status === 'loading' ? 'Checking member access…' : status === 'configured' ? 'Member access is configured.' : status === 'unconfigured' ? 'Member access is not configured.' : 'Member access status is unavailable.'}</p>
+      {status !== 'loading' && <Button variant="outline" size="sm" onClick={() => setAttempt((value) => value + 1)}>Refresh status</Button>}
+    </CardContent>
   </Card>;
 }
