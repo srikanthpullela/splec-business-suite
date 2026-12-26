@@ -81,9 +81,11 @@ describe('Platform: integrations, webhooks, subscription, super admin (e2e)', ()
         .filter((p: { availability: string }) => p.availability !== 'coming_soon')
         .map((p: { key: string }) => p.key)
         .sort();
-      expect(connectable).toEqual(['github', 'jira', 'razorpay', 'webhooks']);
+      expect(connectable).toEqual(['github', 'jira', 'razorpay', 'webhooks', 'where']);
       const jira = res.body.find((p: { key: string }) => p.key === 'jira');
       expect(jira).toMatchObject({ availability: 'beta', connected: false, connectionCount: 0, lastError: null });
+      const where = res.body.find((p: { key: string }) => p.key === 'where');
+      expect(where).toMatchObject({ availability: 'beta', connected: false, connectionCount: 0, lastError: null });
       const slack = res.body.find((p: { key: string }) => p.key === 'slack');
       expect(slack).toMatchObject({ availability: 'coming_soon', connected: false });
     });
