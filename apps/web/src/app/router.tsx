@@ -71,6 +71,7 @@ const ReleasesPage = lazy(() => import('@/features/agile/ReleasesPage'));
 const ReleaseDetailPage = lazy(() => import('@/features/agile/ReleaseDetailPage'));
 const TimeTrackingPage = lazy(() => import('@/features/time/TimeTrackingPage'));
 const GithubIntegrationPage = lazy(() => import('@/features/integrations/github/GithubIntegrationPage'));
+const WhereIntegrationPage = lazy(() => import('@/features/integrations/where/WhereIntegrationPage'));
 const JiraIntegrationPage = lazy(() => import('@/features/integrations/jira/JiraIntegrationPage'));
 const RazorpayIntegrationPage = lazy(() => import('@/features/integrations/razorpay/RazorpayIntegrationPage'));
 const PortalApp = lazy(() => import('@/features/portal/PortalApp'));
@@ -201,6 +202,7 @@ export const appRoutes: RouteObject[] = [
           { path: 'integrations/connected', element: page(ConnectedAppsPage, nav('/integrations/connected')) },
           { path: 'integrations/webhooks', element: page(WebhooksPage, nav('/integrations/webhooks')) },
           { path: 'integrations/github', element: page(GithubIntegrationPage, ['integrations.view']) },
+          { path: 'integrations/where', element: page(WhereIntegrationPage, ['integrations.view']) },
           { path: 'integrations/jira', element: page(JiraIntegrationPage, ['integrations.view']) },
           { path: 'integrations/razorpay', element: page(RazorpayIntegrationPage, ['integrations.view']) },
           { path: 'settings/client-portal', element: page(PortalSettingsPage, ['portal.manage']) },

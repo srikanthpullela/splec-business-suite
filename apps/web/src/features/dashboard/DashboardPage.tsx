@@ -40,6 +40,7 @@ import {
   UpcomingInvoicesSection,
 } from './components/sections';
 import { PERIOD_OPTIONS, isIsoDate, presetRange, todayIn, type PeriodPreset } from './period';
+import { WhereDashboardCard } from '../integrations/where/WhereDashboardCard';
 
 type Span = 'full' | 'wide' | 'half' | 'third';
 
@@ -191,6 +192,8 @@ export default function DashboardPage() {
           </>
         }
       />
+
+      {can('integrations.view') && <WhereDashboardCard />}
 
       {!data && summary.isLoading ? (
         <DashboardSkeleton />

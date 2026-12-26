@@ -14,6 +14,24 @@
 > Sections 3–7 and 11 describe the **target framework**; where the current Beta implementation is
 > simpler, that is called out explicitly.
 
+### WHERE aggregate snapshot (Beta)
+
+The WHERE source function is maintained and deployed separately; it must be deployed and configured
+before connecting Elqyra. Generate a dedicated 32-byte random secret encoded as 64 lowercase hex
+characters, configure it as `WHERE_METRICS_SECRET` on the WHERE function, and keep it out of source
+control. An Elqyra company member with `integrations.manage` can open Integrations → WHERE and enter
+the Supabase project reference and the same secret. Elqyra validates the connection, encrypts the
+credentials per company, and deletes them on disconnect. The endpoint must be reachable at
+`https://<project-ref>.supabase.co/functions/v1/where-metrics`; redirects are not followed.
+
+The dashboard requires both `dashboard.view` and `integrations.view`. It shows the current number of
+profiles, active unexpired trips, approved trip/person memberships on those trips, and distinct
+members participating in those trips. Profiles exclude deleted accounts and accounts without
+profiles. These are not login, online-user, or historical usage counts; the dashboard date filter
+does not apply. Requests time out after eight seconds; unavailable data is not replaced with zeros,
+and snapshots older than five minutes (or more than one minute in the future) are labelled stale.
+No historical snapshots are stored.
+
 ## 1. Goals
 
 1. **Native or connected** — every company can use Elqyra's native module *or* connect the tool it

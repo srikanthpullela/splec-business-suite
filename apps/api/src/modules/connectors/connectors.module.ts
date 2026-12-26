@@ -14,6 +14,7 @@ import { JiraClient } from './jira/jira.client';
 import { JiraConnector } from './jira/jira.connector';
 import { JiraController } from './jira/jira.controller';
 import { JiraService } from './jira/jira.service';
+import { WhereConnector, WhereController } from './where/where';
 
 /**
  * Development integrations (Beta): GitHub (repositories ↔ projects, signed webhooks, commits / pull requests /
@@ -21,18 +22,20 @@ import { JiraService } from './jira/jira.service';
  */
 @Module({
   imports: [PlatformModule, DeliveryModule],
-  controllers: [GithubController, GithubWebhookController, JiraController, ProjectDevController, TaskDevController],
-  providers: [ConnectionStore, GithubClient, GithubConnector, GithubService, GithubWebhooksService, JiraClient, JiraConnector, JiraService, DevLinksService],
+  controllers: [GithubController, GithubWebhookController, JiraController, ProjectDevController, TaskDevController, WhereController],
+  providers: [ConnectionStore, GithubClient, GithubConnector, GithubService, GithubWebhooksService, JiraClient, JiraConnector, JiraService, DevLinksService, WhereConnector],
 })
 export class ConnectorsModule implements OnModuleInit {
   constructor(
     private readonly registry: ConnectorRegistry,
     private readonly github: GithubConnector,
     private readonly jira: JiraConnector,
+    private readonly where: WhereConnector,
   ) {}
 
   onModuleInit() {
     this.registry.register(this.github);
     this.registry.register(this.jira);
+    this.registry.register(this.where);
   }
 }

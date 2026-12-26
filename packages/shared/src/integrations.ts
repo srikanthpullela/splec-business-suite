@@ -59,6 +59,7 @@ export const INTEGRATION_PROVIDERS: IntegrationProvider[] = [
   soon('monday', 'Monday.com', 'project_management', 'Sync boards and items with Elqyra projects.', ['Board import'], 'oauth2', '#f43f5e'),
   soon('clickup', 'ClickUp', 'project_management', 'Import spaces, lists and tasks.', ['Task import'], 'oauth2', '#7c3aed'),
   { ...soon('github', 'GitHub', 'development', 'Link repositories to projects and see commits, pull requests and CI runs on tasks.', ['Fine-grained token', 'Repository ↔ project', 'Commit/PR ↔ task by key', 'Signed webhooks'], 'api_key', '#111827'), availability: 'beta' },
+  { ...soon('where', 'WHERE', 'monitoring', 'Show aggregate WHERE profiles and active trip participation on the dashboard.', ['Profiles', 'Active trips', 'Approved active-trip memberships and members'], 'api_key', '#0f766e'), availability: 'beta' },
   soon('gitlab', 'GitLab', 'development', 'Link GitLab projects, merge requests and pipelines.', ['Merge requests', 'Pipelines'], 'oauth2', '#ea580c'),
   soon('bitbucket', 'Bitbucket', 'development', 'Link Bitbucket repositories and pull requests.', ['Pull requests'], 'oauth2', '#1d4ed8'),
   soon('slack', 'Slack', 'communication', 'Post notifications and alerts to Slack channels.', ['Channel notifications', 'Slash commands'], 'oauth2', '#4a154b'),

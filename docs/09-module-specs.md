@@ -126,7 +126,8 @@ relative to `/api/v1`; full catalog in [07-api-design.md](07-api-design.md).
 - **Permissions:** `dashboard.view` + module view permissions per widget (`finance.reports` or
   `invoices.view` for finance widgets).
 - **Dependencies:** CRM, Projects, Tasks, Finance (read-only).
-- **External integrations:** none.
+- **External integrations:** Optional WHERE aggregate snapshot, visible with `dashboard.view` and
+  `integrations.view`; setup requires `integrations.manage`. See [WHERE setup](10-integrations-framework.md#where-aggregate-snapshot-beta).
 - **Tests:** e2e — KPIs match seeded data; employee without finance permission receives no finance
   KPIs; invoiced vs collected vs expenses computed separately; numbers never include other tenants.
 
