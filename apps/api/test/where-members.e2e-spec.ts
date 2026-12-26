@@ -1,5 +1,8 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import { spawn } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
 import { Db } from '../src/core/db/db.service';
 import { addMember, createTestApp, registerCompany, type TestCompany } from './helpers';
 
@@ -47,7 +50,9 @@ describe('WHERE members (local e2e)', () => {
   it('requires an owner, keeps data tenant-scoped, and stores only encrypted credentials and anonymous audit events', async () => {
     const url = '/api/v1/integrations/where/members';
     await request(app.getHttpServer()).post(`${url}/page`).send({}).expect(401).expect('Cache-Control', 'no-store');
+    await owner.as('post', '/api/v1/integrations/where/connect').set('Origin', 'https://example.test').send({ projectRef, secret: metricsSecret }).expect(403).expect('Cache-Control', 'no-store');
     await owner.as('post', '/api/v1/integrations/where/connect').send({ projectRef, secret: metricsSecret }).expect(200);
+    await owner.as('put', `${url}/configuration`).set('Sec-Fetch-Site', 'same-origin').send({ secret: membersSecret }).expect(403).expect('Cache-Control', 'no-store');
     await owner.as('put', `${url}/configuration`).send({ secret: metricsSecret }).expect(400).expect('Cache-Control', 'no-store');
     await owner.as('put', `${url}/configuration`).send({ secret: membersSecret }).expect(200).expect('Cache-Control', 'no-store');
     const page = await owner.as('post', `${url}/page`).send({}).expect(200).expect('Cache-Control', 'no-store');
@@ -69,5 +74,37 @@ describe('WHERE members (local e2e)', () => {
         expect(JSON.stringify(event)).not.toContain(membersSecret);
       }
     }, { tenantId: owner.tenantId });
+  });
+
+  it('provisions through the terminal client against the real local API', async () => {
+    await app.listen(0, '127.0.0.1');
+    const address = app.getHttpServer().address() as { port: number };
+    const moduleUrl = pathToFileURL(path.resolve(__dirname, '../../../scripts/where-provision.mjs')).href;
+    const answers = [`http://127.0.0.1:${address.port}`, 'TRUST', owner.email, '1', 'members', 'CONFIRM'];
+    const secrets = [owner.password, membersSecret];
+    const program = `
+      import { provision } from ${JSON.stringify(moduleUrl)};
+      const answers = ${JSON.stringify(answers)};
+      const secrets = ${JSON.stringify(secrets)};
+      await provision({
+        ask: async () => answers.shift(),
+        secret: async () => secrets.shift(),
+        write: (text) => process.stdout.write(text),
+      });
+    `;
+    const output = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+      const child = spawn(process.execPath, ['--input-type=module'], { stdio: ['pipe', 'pipe', 'pipe'] });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (data: Buffer) => { stdout += data.toString(); });
+      child.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => resolve({ code, stdout, stderr }));
+      child.stdin.end(program);
+    });
+    expect(output).toMatchObject({ code: 0, stderr: '' });
+    expect(output.stdout).toContain('WHERE configuration saved.');
+    expect(output.stdout).not.toContain(owner.password);
+    expect(output.stdout).not.toContain(membersSecret);
   });
 });

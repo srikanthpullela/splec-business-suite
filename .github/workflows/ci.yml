@@ -35,6 +35,7 @@ jobs:
       - run: npm run build:shared
       - run: npm run db:generate -w @splec/api
       - run: npm run typecheck
+      - run: node --test scripts/where-provision.test.mjs
       - run: npm run test -w @splec/api
       - run: npm run test:e2e -w @splec/api
       - run: npm run test -w @splec/web

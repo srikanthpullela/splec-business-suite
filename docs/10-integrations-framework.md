@@ -19,12 +19,10 @@
 The WHERE source function is maintained and deployed separately; it must be deployed and configured
 before connecting Elqyra. Generate a dedicated 32-byte random secret encoded as 64 lowercase hex
 characters, configure it as `WHERE_METRICS_SECRET` on the WHERE function, and keep it out of source
-control. An Elqyra company member with `integrations.manage` can open Integrations → WHERE and enter
-the Supabase project reference and the same secret. Elqyra validates the connection, encrypts the
-credentials per company, and deletes them on disconnect. The endpoint must be reachable at
+control. A company owner provisions the project reference and the same secret using the trusted
+terminal procedure below. Elqyra validates the connection, encrypts the credentials per company,
+and deletes them on disconnect. Existing connections are unchanged by this setup change. The endpoint must be reachable at
 `https://<project-ref>.supabase.co/functions/v1/where-metrics`; redirects are not followed.
-The current aggregate setup enters its secret in a browser; this conflicts with the WHERE source's
-no-browser-secret release guidance and needs resolution before claiming compliance.
 
 The dashboard requires both `dashboard.view` and `integrations.view`. It shows the current number of
 profiles, active unexpired trips, approved trip/person memberships on those trips, and distinct
@@ -39,13 +37,35 @@ No historical snapshots are stored.
 The separately maintained WHERE `where-members` function must be deployed before this can be used.
 Generate another independent 32-byte random secret as 64 lowercase hex characters and configure it
 as `WHERE_MEMBERS_SECRET` on that function. It must differ from `WHERE_METRICS_SECRET`. After the
-aggregate connection is working, a secure backend-only client authenticated as the company owner
-with `integrations.manage` sends it to `PUT /api/v1/integrations/where/members/configuration` as
-the `secret` field. Do not put the secret in a browser, command arguments, logs, or source control.
-Elqyra validates it against the same project and encrypts it with that company's connection;
+aggregate connection is working, the company owner provisions it through the terminal procedure
+below. Elqyra validates it against the same project and encrypts it with that company's connection;
 disconnecting deletes both credentials. Replacing the project removes the member credential, and
 replacing only the metrics secret preserves it if distinct. Integrations → WHERE shows the status
 to the owner without exposing a credential.
+
+#### Secure terminal provisioning
+
+On a trusted machine with this repository and Node 22, run `node scripts/where-provision.mjs`
+directly in an interactive terminal. Do not run it in a recorded or shared terminal, and never put
+passwords, MFA codes or secrets in shell commands, arguments, logs, or source control. The script
+rejects redirected input/output, uses HTTPS except for local loopback testing, asks you to confirm
+the Elqyra origin, and prompts for the owner password and optional MFA code without echoing them.
+It lists active companies, checks that the selected company's active membership is an owner, and
+requires explicit confirmation of the company and action before prompting for the secret without
+echo. It accepts either `metrics` (project reference and metrics secret) or `members` (distinct
+members secret) and sends it only to the authenticated Elqyra backend. It attempts to revoke its
+temporary login session afterwards and reports if revocation fails. The backend validates member
+credentials by fetching a page from WHERE without storing or logging the response.
+
+The old browser form has been removed; refresh the dashboard after configuration. Existing
+browser tabs should be reloaded after deployment: credential writes carrying standard browser
+`Origin` or `Sec-Fetch-Site` headers are rejected. This is a safeguard against accidental browser
+use, not an authentication mechanism; the API still enforces the owner's permissions for members.
+Existing
+aggregate secrets that were previously entered through a browser are not automatically rotated.
+If that exposure violates your policy or the secret may have been compromised, coordinate rotation
+of `WHERE_METRICS_SECRET` at WHERE and in Elqyra using the terminal procedure. Metrics may be
+unavailable between the two updates. Do not rotate credentials merely by deploying this change.
 
 Only the active company's owner with `dashboard.view` and `integrations.view` can request the
 on-demand paginated list. It shows display name, linked sign-in methods and last sign-in when

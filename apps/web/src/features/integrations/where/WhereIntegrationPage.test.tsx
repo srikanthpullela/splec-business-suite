@@ -8,7 +8,6 @@ vi.mock('@/lib/auth', () => ({ useAuth: () => ({ can: () => true, session: { ten
 vi.mock('@/lib/api', () => ({ api: { get: state.get }, apiErrorMessage: () => 'error' }));
 vi.mock('./api', () => ({
   useWhereStatus: () => ({ data: { connection: { id: 'one' } } }),
-  useWhereConnect: () => ({}),
   useWhereDisconnect: () => ({}),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -27,7 +26,8 @@ it('shows owners the member status without exposing a member-secret form', async
   await act(async () => { root.render(<WhereIntegrationPage />); });
   expect(container.textContent).toContain('Member access is configured.');
   expect(container.textContent).toContain('not entered in the browser');
-  expect(container.querySelectorAll('form')).toHaveLength(1);
+  expect(container.querySelectorAll('form')).toHaveLength(0);
+  expect(container.textContent).toContain('node scripts/where-provision.mjs');
   expect(state.get).toHaveBeenCalledWith('/integrations/where/members/status', expect.objectContaining({ cache: 'no-store' }));
   act(() => root.unmount());
   container.remove();

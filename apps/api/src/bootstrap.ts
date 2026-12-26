@@ -46,6 +46,16 @@ export function configureApp(app: NestExpressApplication) {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
+  app.use('/api/v1/integrations/where', (req: Request, res: Response, next: NextFunction) => {
+    const isCredentialWrite = (req.method === 'POST' && /^\/connect\/?$/i.test(req.path)) ||
+      (req.method === 'PUT' && /^\/members\/configuration\/?$/i.test(req.path));
+    if (isCredentialWrite && (req.get('Origin') || req.get('Sec-Fetch-Site'))) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(403).json({ statusCode: 403, error: 'Forbidden', message: 'Provision WHERE credentials from a trusted backend client.' });
+      return;
+    }
+    next();
+  });
 
   const webDist = resolveWebDist();
   const indexHtmlPath = webDist ? path.join(webDist, 'index.html') : null;
