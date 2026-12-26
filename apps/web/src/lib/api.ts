@@ -167,6 +167,7 @@ export interface RequestOptions {
   query?: Record<string, QueryValue>;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  cache?: RequestCache;
   /** Skip the automatic refresh-and-retry on 401. */
   skipRefresh?: boolean;
 }
@@ -227,6 +228,7 @@ async function request<T>(method: string, path: string, body?: unknown, opts: Re
       headers,
       credentials: 'include',
       signal: opts.signal,
+      cache: opts.cache,
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
   };

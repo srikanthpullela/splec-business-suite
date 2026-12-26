@@ -42,6 +42,10 @@ export function configureApp(app: NestExpressApplication) {
     res.setHeader('X-Request-Id', requestId);
     requestContextStorage.run({ requestId, ip: req.ip, userAgent: req.headers['user-agent'] }, () => next());
   });
+  app.use('/api/v1/integrations/where/members', (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
 
   const webDist = resolveWebDist();
   const indexHtmlPath = webDist ? path.join(webDist, 'index.html') : null;

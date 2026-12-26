@@ -5,10 +5,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useAuth } from '@/lib/auth';
 import { formatDateTime } from '@/lib/utils';
 import { useWhereMetrics } from './api';
+import { WhereMembers } from './WhereMembers';
 
 export function WhereDashboardCard() {
   const query = useWhereMetrics();
-  const { can } = useAuth();
+  const { can, session } = useAuth();
   const result = query.data;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -45,6 +46,7 @@ export function WhereDashboardCard() {
             <p className="text-xs text-muted-foreground">Memberships are approved trip/person pairs on active, unexpired trips; members are distinct people. Deleted accounts and accounts without profiles are excluded from profiles.</p>
           </div>
         ) : null}
+        {session?.membership?.isOwner && <WhereMembers key={session.tenant?.id} />}
       </CardContent>
     </Card>
   );

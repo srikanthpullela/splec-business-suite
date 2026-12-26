@@ -12,6 +12,8 @@ export interface AuditEntry {
   tenantId?: string;
   /** Explicit actor for public flows without a signed-in user (e.g. accepting an invitation). */
   actor?: { userId: string; name: string };
+  /** Omit actor and request metadata for privacy-sensitive access events. */
+  anonymous?: boolean;
 }
 
 /**
@@ -27,16 +29,16 @@ export class AuditService {
     await tx.auditLog.create({
       data: {
         tenantId,
-        actorUserId: entry.actor?.userId ?? ctx.auth?.userId ?? null,
-        actorName: entry.actor?.name ?? ctx.auth?.name ?? 'System',
+        actorUserId: entry.anonymous ? null : entry.actor?.userId ?? ctx.auth?.userId ?? null,
+        actorName: entry.anonymous ? null : entry.actor?.name ?? ctx.auth?.name ?? 'System',
         action: entry.action,
         entityType: entry.entityType,
         entityId: entry.entityId ?? null,
         summary: entry.summary,
         changes: entry.changes,
-        ip: ctx.ip,
-        userAgent: ctx.userAgent?.slice(0, 300),
-        requestId: ctx.requestId,
+        ip: entry.anonymous ? null : ctx.ip,
+        userAgent: entry.anonymous ? null : ctx.userAgent?.slice(0, 300),
+        requestId: entry.anonymous ? null : ctx.requestId,
       },
     });
   }

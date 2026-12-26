@@ -32,6 +32,30 @@ does not apply. Requests time out after eight seconds; unavailable data is not r
 and snapshots older than five minutes (or more than one minute in the future) are labelled stale.
 No historical snapshots are stored.
 
+#### Owner-only WHERE people
+
+The separately maintained WHERE `where-members` function must be deployed before this can be used.
+Generate another independent 32-byte random secret as 64 lowercase hex characters and configure it
+as `WHERE_MEMBERS_SECRET` on that function. It must differ from `WHERE_METRICS_SECRET`. After the
+aggregate connection is working, the company owner with `integrations.manage` enters this separate
+secret under Integrations → WHERE. Elqyra validates it against the same project and encrypts it with
+that company's connection; disconnecting deletes both credentials. Replacing the project removes the
+member credential, and replacing only the metrics secret preserves it if distinct.
+
+Only the active company's owner with `dashboard.view` and `integrations.view` can request the
+on-demand paginated list. It shows display name, linked sign-in methods and last sign-in when
+available. Linked methods are not necessarily the most recent method; auth accounts may not match
+profile totals. **Recently active** means an authenticated foreground heartbeat was accepted within
+two minutes, not that the person is online now; it may persist after leaving. Older clients and
+those not participating remain **unknown**, which does not mean offline. Last sign-in does not
+establish current activity. Activity requires a separately shipped and enabled WHERE client, and
+its privacy and release prerequisites must be settled before release.
+Member details are not stored in Elqyra or its query cache; pages are cleared when closed or when
+switching company, and member responses and browser requests use no-store. Connection and page requests
+are rate-limited. Privacy-sensitive audit events record the company connection and action without
+actor, request metadata, member details, or credentials, so they cannot identify the individual
+owner who accessed the list.
+
 ## 1. Goals
 
 1. **Native or connected** — every company can use Elqyra's native module *or* connect the tool it

@@ -7,12 +7,12 @@ import { ErrorState } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
-import { apiErrorMessage } from '@/lib/api';
+import { api, apiErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useWhereConnect, useWhereDisconnect, useWhereStatus } from './api';
 
 export default function WhereIntegrationPage() {
-  const { can } = useAuth();
+  const { can, session } = useAuth();
   const status = useWhereStatus();
   const connect = useWhereConnect();
   const disconnect = useWhereDisconnect();
@@ -55,6 +55,35 @@ export default function WhereIntegrationPage() {
           </CardContent>
         </Card>
       )}
+      {connection && session?.membership?.isOwner && can('integrations.manage') && <MemberConfiguration key={session.tenant?.id} />}
     </div>
   );
+}
+
+function MemberConfiguration() {
+  const [secret, setSecret] = useState('');
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    try {
+      await api.put('/integrations/where/members/configuration', { secret: secret.trim() }, { cache: 'no-store' });
+      toast.success('WHERE member access configured');
+    } catch (error) {
+      toast.error("Couldn't configure WHERE member access", { description: apiErrorMessage(error) });
+    } finally {
+      setSecret('');
+      setPending(false);
+    }
+  }
+  return <Card>
+    <CardHeader><CardTitle>Owner-only WHERE members</CardTitle><CardDescription>Configure a separate members secret for this WHERE project. Member details are available only to company owners.</CardDescription></CardHeader>
+    <CardContent><form className="space-y-4" onSubmit={(event) => void submit(event)}>
+      <FormField label="WHERE members secret" required description="A separate 64-character lowercase hexadecimal secret configured on the WHERE members function.">
+        <Input required type="password" pattern="[a-f0-9]{64}" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" spellCheck={false} />
+      </FormField>
+      <Button type="submit" loading={pending}>Save member access</Button>
+    </form></CardContent>
+  </Card>;
 }

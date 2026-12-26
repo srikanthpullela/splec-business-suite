@@ -4,9 +4,9 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WhereDashboardCard } from './WhereDashboardCard';
 
-const state = vi.hoisted(() => ({ result: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({ result: {} as Record<string, unknown>, owner: false }));
 vi.mock('./api', () => ({ useWhereMetrics: () => state.result }));
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ can: () => true }) }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ can: () => true, session: { membership: { isOwner: state.owner }, tenant: { id: 'tenant' } } }) }));
 
 let root: Root | undefined;
 let container: HTMLDivElement;
@@ -21,7 +21,7 @@ function render(result: Record<string, unknown>) {
 }
 
 describe('WHERE dashboard', () => {
-  afterEach(() => { act(() => root?.unmount()); container.remove(); });
+  afterEach(() => { act(() => root?.unmount()); container.remove(); state.owner = false; });
 
   it('distinguishes unconfigured from empty activity', () => {
     const text = render({ data: { status: 'unconfigured' } });
@@ -43,5 +43,10 @@ describe('WHERE dashboard', () => {
     const text = render({ error: new Error('unavailable'), data: { status: 'ok', metrics: { profiles: 98765 } }, refetch: vi.fn() });
     expect(text).toContain('WHERE metrics are unavailable');
     expect(text).not.toContain('98,765');
+  });
+
+  it('shows member access only to the company owner', () => {
+    state.owner = true;
+    expect(render({ data: { status: 'unconfigured' } })).toContain('View WHERE people');
   });
 });
